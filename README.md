@@ -104,6 +104,29 @@ replacement 里可以插入宿主识别出的上下文，单次展开（变量�
 
 ## 安装
 
+### 从插件源安装（推荐）
+
+主程序支持去中心化插件源。在「插件 → 插件源 → 添加」里填：
+
+```
+https://raw.githubusercontent.com/Ansgwrt/NameRewrite/main/registry.json
+```
+
+名称随便填（例如 `NameRewrite`）。之后刷新插件市场，就能看到「整理重命名改写器」，点安装会自动挑当前平台/架构的包。
+
+备选地址（`raw.githubusercontent.com` 访问不稳时用）：
+
+```
+https://cdn.jsdelivr.net/gh/Ansgwrt/NameRewrite@main/registry.json
+```
+
+> 填 `https://github.com/Ansgwrt/NameRewrite` 或 `.../blob/main/registry.json` 拿到的是 HTML 页面，主程序会报
+> `解析插件源 registry.json 失败: invalid character '<' looking for beginning of value` —— 必须是返回**纯 JSON** 的地址。
+
+`artifacts` 里登记了 `linux/amd64`、`linux/arm64`、`darwin/arm64` 三个平台的包与 sha256；主程序下载后校验 sha256，再按 ELF/Mach-O 头核对架构。安装包顶层是 `NameRewrite/` 一层目录，主程序的安全解压会自动展平。
+
+### 下载安装包手动安装
+
 从 [Releases](https://github.com/Ansgwrt/NameRewrite/releases/latest) 下载对应平台的包：
 
 | 平台 | 文件 |
