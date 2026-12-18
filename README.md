@@ -1,5 +1,9 @@
 # NameRewrite · 整理重命名改写器
 
+[![ci](https://github.com/Ansgwrt/NameRewrite/actions/workflows/ci.yml/badge.svg)](https://github.com/Ansgwrt/NameRewrite/actions/workflows/ci.yml)
+[![release](https://github.com/Ansgwrt/NameRewrite/actions/workflows/release.yml/badge.svg)](https://github.com/Ansgwrt/NameRewrite/actions/workflows/release.yml)
+[![license](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 MoviePilot-Neo-Go 插件。在整理（transfer）落盘**之前**，通过 `transfer.rename` 同步 Hook 链式改写目标文件名 —— 只动文件名末段，不动目录结构、不动扩展名、不动季集编号格式。
 
 承接旧 Python 版 SmartRename 的自定义替换表能力：逐条字面/正则替换、条件生效、宿主变量插值、带只读预演。
@@ -100,14 +104,29 @@ replacement 里可以插入宿主识别出的上下文，单次展开（变量�
 
 ## 安装
 
+从 [Releases](https://github.com/Ansgwrt/NameRewrite/releases/latest) 下载对应平台的包：
+
+| 平台 | 文件 |
+|---|---|
+| Linux x86_64（群晖/威联通/软路由/NUC） | `NameRewrite-<ver>-linux-amd64.zip` |
+| Linux ARM64（树莓派 4/5、ARM NAS） | `NameRewrite-<ver>-linux-arm64.zip` |
+| macOS Apple Silicon（本地跑主程序） | `NameRewrite-<ver>-darwin-arm64.zip` |
+| Windows x86_64 | `NameRewrite-<ver>-windows-amd64.zip`（含 `.exe`） |
+
 ```bash
-# 1) 下载 release 里的 NameRewrite-<version>.zip，解到插件目录
-cd /config/plugins          # 宿主机上一般是 /path/to/moviepilot/config/plugins
-unzip NameRewrite-1.0.0.zip     # 解出 NameRewrite/
+# 1) 解到插件目录（包内顶层就是 NameRewrite/）
+cd /path/to/moviepilot/config/plugins
+unzip NameRewrite-1.1.1-linux-amd64.zip
 chmod +x NameRewrite/namerewrite
 
 # 2) 重启主程序（改 manifest 或资产后必须重启才会重读）
 docker restart moviepilot-neo
+```
+
+每个 release 附带 `checksums.txt`，装之前可以核一下：
+
+```bash
+sha256sum -c checksums.txt --ignore-missing
 ```
 
 侧边栏会出现「重命名改写」入口（`section: organize`）。
