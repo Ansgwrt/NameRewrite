@@ -2,7 +2,7 @@
   "schema_version": 1,
   "name": "NameRewrite 插件源",
   "description": "整理重命名改写器（NameRewrite）官方插件源，提供 linux/amd64、linux/arm64、darwin/arm64 三种安装包。",
-  "updated_at": "2026-12-18T04:36:40Z",
+  "updated_at": "2026-12-18T13:36:07Z",
   "plugins": [
     {
       "id": "NameRewrite",
