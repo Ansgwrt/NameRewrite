@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>自定义词表：高度可拖拽 + 窄屏布局 · 参考实现</title>
+<!--
+  这份文件是 issue #67 的可运行参考实现：把「自定义词表」弹窗的高度改成可拖拽 +
+  窄屏按视口兜底。直接双击用浏览器打开就能试。
+
+  结构上刻意照搬主站：
+    DialogContent      -> .dialog
+    DialogHeader       -> .dialog-head
+    SegmentedControl   -> .tabs
+    flex-1 min-h-0 容器 -> .words-host（高度由 --words-h 控制）
+    CustomWordsEditor  -> .words-workbench > .words-toolbar + .words-editor
+    新增               -> .words-resize（拖拽把手，绝对不放进 DialogBody 里滚动）
+-->
+<style>
+  :root {
+    --bg-surface: #fff; --bg-canvas: #f6f7f9; --fg-primary: #1a1d21; --fg-muted: #6b7280;
+    --border-hairline: #e5e7eb; --border-strong: #cbd5e1;
+    --accent-text: #16a34a; --surface-recessed: #f3f4f6;
+    /* 默认值与现在主站一致：min(560px, 66vh)，所以套上去观感不变 */
+    --words-h: min(560px, 66vh);
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg-surface: #16181d; --bg-canvas: #0f1115; --fg-primary: #e8eaed; --fg-muted: #9aa0a6;
+      --border-hairline: #2a2e36; --border-strong: #3b414b; --surface-recessed: #1b1e24;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 16px; background: var(--bg-canvas); color: var(--fg-primary);
+    font: 13px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  .wrap { max-width: 920px; margin: 0 auto; }
+  .hint { color: var(--fg-muted); font-size: 12px; margin: 0 0 12px; }
+
+  /* ── 弹窗外壳 ─────────────────────────────────────────── */
+  .dialog { background: var(--bg-surface); border: 1px solid var(--border-hairline); border-radius: 14px; overflow: hidden; }
+  .dialog-head { padding: 14px 18px; border-bottom: 1px solid var(--border-hairline); }
+  .dialog-head h2 { margin: 0; font-size: 14px; }
+  .dialog-head p { margin: 4px 0 0; font-size: 12px; color: var(--fg-muted); }
+  .tabs { display: flex; gap: 4px; padding: 10px 18px 0; overflow-x: auto; scrollbar-width: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button {
+    flex: 0 0 auto; height: 28px; padding: 0 10px; border-radius: 7px;
+    border: 1px solid var(--border-hairline); background: transparent;
+    color: var(--fg-muted); font-size: 12px; cursor: pointer;
+  }
+  .tabs button[aria-selected="true"] { background: var(--surface-recessed); color: var(--fg-primary); border-color: var(--border-strong); }
+
+  /* ── 关键：高度容器（替换掉 h-[min(560px,66vh)] min-h-[400px]） ── */
+  .words-host { height: var(--words-h); display: flex; flex-direction: column; min-height: 0; margin: 10px 18px 0; }
+  .words-workbench {
+    flex: 1 1 0; min-height: 0; display: flex; flex-direction: column;
+    border: 1px solid var(--border-hairline); border-radius: 10px; overflow: hidden;
+  }
+  .words-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-bottom: 1px solid var(--border-hairline); }
+  .words-toolbar input {
+    flex: 1 1 150px; min-width: 0; height: 26px; padding: 0 8px; border-radius: 6px;
+    border: 1px solid var(--border-hairline); background: transparent; color: inherit; font-size: 12px;
+  }
+  .words-toolbar .acts { display: flex; gap: 6px; }
+  .words-toolbar button {
+    height: 26px; padding: 0 9px; border-radius: 6px; border: 1px solid var(--border-hairline);
+    background: transparent; color: var(--fg-muted); font-size: 12px; cursor: pointer;
+  }
+  .words-editor {
+    flex: 1 1 0; min-height: 0; overflow: auto; padding: 10px 12px;
+    white-space: pre; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+  }
+
+  /* ── 拖拽把手 ─────────────────────────────────────────── */
+  .words-resize {
+    height: 11px; margin: 2px 18px 12px; display: flex; align-items: center; justify-content: center;
+    cursor: ns-resize; touch-action: none; user-select: none; border-radius: 6px;
+  }
+  .words-resize::before {
+    content: ''; width: 44px; height: 4px; border-radius: 999px;
+    background: var(--border-strong); transition: width .12s ease, background .12s ease;
+  }
+  .words-resize:hover::before,
+  .words-resize:focus-visible::before,
+  .words-resize.is-dragging::before { width: 64px; background: var(--accent-text); }
+  .words-resize:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+
+  /* ── 窄屏：视口兜底 + 顶部压缩（把手保留，别 display:none） ── */
+  @media (max-width: 820px) {
+    :root { --words-h: clamp(340px, calc(100dvh - 240px), 780px); }
+    body { padding: 8px; }
+    .dialog-head { padding: 10px 12px; }
+    .dialog-head p { display: none; }          /* 副标题在窄屏是纯占位 */
+    .tabs { padding: 8px 12px 0; }
+    .words-host { margin: 8px 12px 0; }
+    .words-toolbar input { flex: 1 1 100%; }   /* 搜索独占一行 */
+    .words-toolbar .acts { flex: 1 1 auto; justify-content: flex-end; }
+    .words-resize { height: 12px; margin: 0 12px 10px; }
+    .words-resize::before { width: 56px; height: 5px; }
+  }
+  @media (max-width: 400px) {
+    .tabs button { padding: 0 8px; font-size: 11px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="hint">
+    拖底部短横线改高度 · 双击或聚焦后按 <kbd>Home</kbd> 复位 · 方向键 ±24px · 缩到 820px 以下对比窄屏布局
+  </p>
+
+  <div class="dialog">
+    <div class="dialog-head">
+      <h2>自定义词表</h2>
+      <p>6 大词表分区修改后实时热更新至 NeoLex v2 词法与整理引擎，无需重启</p>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true">名称识别</button>
+      <button role="tab" aria-selected="false">季度与集数</button>
+      <button role="tab" aria-selected="false">画质与音轨</button>
+      <button role="tab" aria-selected="false">压制与字幕</button>
+      <button role="tab" aria-selected="false">屏蔽词</button>
+      <button role="tab" aria-selected="false">远程同步</button>
+    </div>
+
+    <div class="words-host" id="wordsHost">
+      <div class="words-workbench">
+        <div class="words-toolbar">
+          <input placeholder="搜索词表 (⌘F)" />
+          <div class="acts">
+            <button>大纲</button><button>插入</button><button>诊断</button>
+          </div>
+        </div>
+        <div class="words-editor" id="editor"></div>
+      </div>
+    </div>
+
+    <div class="words-resize" id="wordsResize" role="separator" aria-orientation="horizontal"
+         aria-label="拖动调整词表高度，双击恢复自适应" tabindex="0"
+         title="拖动调整高度，双击恢复自适应"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var KEY = 'mp.words.height';
+  var host = document.getElementById('wordsHost');
+  var handle = document.getElementById('wordsResize');
+  var editor = document.getElementById('editor');
+
+  // 演示内容：60 行词条，正好能看出「高度不够」的体感
+  var lines = [];
+  for (var i = 1; i <= 60; i++) lines.push('词条' + i + ' => 标准写法' + i);
+  editor.textContent = lines.join('\n');
+
+  function maxHeight() { return Math.max(520, Math.round((window.innerHeight || 900) * 1.8)); }
+
+  // 注意：写的是元素自身的自定义属性，比 :root 里的兜底值优先，
+  // 所以窄屏的 clamp(…100dvh…) 只在用户没拖过时生效。
+  function apply(px) {
+    var h = Math.max(280, Math.min(Math.round(px), maxHeight()));
+    host.style.setProperty('--words-h', h + 'px');
+    return h;
+  }
+
+  try {
+    var saved = parseInt(localStorage.getItem(KEY) || '0', 10);
+    if (saved > 0) apply(saved);
+  } catch (e) { /* 隐私模式 / opaque origin 下 localStorage 会抛 */ }
+
+  var dragging = false, startY = 0, startH = 0;
+
+  handle.addEventListener('pointerdown', function (e) {
+    dragging = true;
+    startY = e.clientY;
+    startH = host.getBoundingClientRect().height;
+    handle.classList.add('is-dragging');
+    try { handle.setPointerCapture(e.pointerId); } catch (err) {}
+    e.preventDefault();
+  });
+
+  handle.addEventListener('pointermove', function (e) {
+    if (dragging) apply(startH + (e.clientY - startY));
+  });
+
+  function endDrag() {
+    if (!dragging) return;
+    dragging = false;
+    handle.classList.remove('is-dragging');
+    try {
+      localStorage.setItem(KEY, String(parseInt(host.style.getPropertyValue('--words-h'), 10)));
+    } catch (err) {}
+  }
+  handle.addEventListener('pointerup', endDrag);
+  handle.addEventListener('pointercancel', endDrag);
+
+  handle.addEventListener('dblclick', function () {
+    host.style.removeProperty('--words-h');
+    try { localStorage.removeItem(KEY); } catch (err) {}
+  });
+
+  handle.addEventListener('keydown', function (e) {
+    var cur = Math.round(host.getBoundingClientRect().height);
+    if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+      apply(cur + (e.key === 'ArrowDown' ? 24 : -24));
+      e.preventDefault();
+    } else if (e.key === 'Home') {
+      host.style.removeProperty('--words-h');
+      try { localStorage.removeItem(KEY); } catch (err) {}
+      e.preventDefault();
+    }
+  });
+})();
+</script>
+</body>
+</html>
