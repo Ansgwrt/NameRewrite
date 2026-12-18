@@ -1,0 +1,49 @@
+{
+  "schema_version": 1,
+  "name": "NameRewrite 插件源",
+  "description": "整理重命名改写器（NameRewrite）官方插件源，提供 linux/amd64、linux/arm64、darwin/arm64 三种安装包。",
+  "updated_at": "2026-12-18T04:14:23Z",
+  "plugins": [
+    {
+      "id": "NameRewrite",
+      "name": "整理重命名改写器",
+      "version": "1.1.5",
+      "api_version": 1,
+      "runtime": "binary",
+      "description": "通过 transfer.rename 同步 Hook 在整理落盘前链式改写目标文件名（含伴生字幕）：逐条字面/正则替换、仅作用于文件名末段、支持 {{变量}}、@@ 条件与只读预演。",
+      "author": "Ansgwrt",
+      "author_url": "https://github.com/Ansgwrt",
+      "icon": "icon.png",
+      "label": "整理,重命名,自动化",
+      "min_core_version": "1.0.0",
+      "permissions": [
+        "kv:read",
+        "kv:write",
+        "config:read",
+        "config:write",
+        "ui:esm"
+      ],
+      "hooks": [
+        "transfer.rename"
+      ],
+      "requires": {},
+      "artifacts": {
+        "linux/amd64": {
+          "url": "https://github.com/Ansgwrt/NameRewrite/releases/download/v1.1.5/NameRewrite-1.1.5-linux-amd64.tar.gz",
+          "sha256": "f066df12ae1648920bf8975727852a60a45ec3a5360192ac1c43b5379b8f38db",
+          "size": 3258160
+        },
+        "linux/arm64": {
+          "url": "https://github.com/Ansgwrt/NameRewrite/releases/download/v1.1.5/NameRewrite-1.1.5-linux-arm64.tar.gz",
+          "sha256": "dd1447d73315be7145c36e8a8a45a37b7263927c1f3f7e9cf6297369a589e5d5",
+          "size": 2929830
+        },
+        "darwin/arm64": {
+          "url": "https://github.com/Ansgwrt/NameRewrite/releases/download/v1.1.5/NameRewrite-1.1.5-darwin-arm64.tar.gz",
+          "sha256": "ee67108cdba8c19a415f4450d2f35c0c5e78a7d9e4310de041d41765a2801b51",
+          "size": 3038669
+        }
+      }
+    }
+  ]
+}
