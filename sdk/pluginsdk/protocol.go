@@ -762,25 +762,6 @@ type SiteSummary struct {
 	RSS     bool   `json:"rss,omitempty"`
 }
 
-// SiteFetchRequest 请求宿主代表指定站点发起受控 HTTP 请求（自动注入站点 Cookie、UA 与代理，凭据永不出宿主）。
-type SiteFetchRequest struct {
-	SiteID         int64             `json:"site_id"`
-	Method         string            `json:"method,omitempty"` // GET | POST（默认 GET）
-	URL            string            `json:"url,omitempty"`    // 相对路径或同域完整 URL；空值默认站点主地址
-	Headers        map[string]string `json:"headers,omitempty"`
-	Body           string            `json:"body,omitempty"`
-	TimeoutSeconds int               `json:"timeout_seconds,omitempty"`
-}
-
-// SiteFetchResponse 返回站点代发响应（已剥离 Set-Cookie 等敏感响应头；FinalURL 仅含脱敏后的 scheme://host/path）。
-type SiteFetchResponse struct {
-	StatusCode  int               `json:"status_code"`
-	FinalURL    string            `json:"final_url,omitempty"`
-	ContentType string            `json:"content_type,omitempty"`
-	Headers     map[string]string `json:"headers,omitempty"`
-	Body        string            `json:"body"`
-}
-
 // 媒体服刷新模式常量。
 const (
 	RefreshModeByPath        = "by_path"
