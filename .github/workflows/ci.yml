@@ -1,0 +1,57 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GO_VERSION: '1.27'
+  NODE_VERSION: '22'
+
+jobs:
+  go:
+    name: vet & test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - name: go vet
+        run: go vet ./...
+      - name: go test
+        run: go test -race -count=1 ./...
+
+  ui:
+    name: panel build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: install
+        working-directory: ui
+        run: npm install --no-audit --no-fund
+      - name: build
+        working-directory: ui
+        run: npm run build
+      - name: assert artifacts
+        run: |
+          test -s ui/dist/index.mjs || { echo "::error::ui/dist/index.mjs 未生成"; exit 1; }
+          test -s ui/dist/style.css || { echo "::error::ui/dist/style.css 未生成"; exit 1; }
+          node -e "const s=require('fs').readFileSync('ui/dist/index.mjs','utf8'); if(!/export\s*\{[^}]*mount/.test(s)) { console.error('::error::dist/index.mjs 没有导出 mount'); process.exit(1) }"
+      - name: ensure dist is committed in sync
+        run: |
+          if ! git diff --quiet -- ui/dist; then
+            echo "::error::ui/dist 与源码不同步，请本地执行 npm run build 后提交"
+            git diff --stat -- ui/dist
+            exit 1
+          fi

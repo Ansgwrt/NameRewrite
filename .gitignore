@@ -2,6 +2,8 @@
 /namerewrite
 /namerewrite.exe
 /release/
+/dist/
+/out/
 *.tar.gz
 *.zip
 

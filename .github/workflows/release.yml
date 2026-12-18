@@ -1,0 +1,175 @@
+name: release
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  GO_VERSION: '1.27'
+  NODE_VERSION: '22'
+
+jobs:
+  test:
+    name: vet & test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - run: go vet ./...
+      - run: go test -count=1 ./...
+
+  ui:
+    name: panel build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      - name: install & build
+        working-directory: ui
+        run: |
+          npm install --no-audit --no-fund
+          npm run build
+      - name: assert artifacts
+        run: |
+          test -s ui/dist/index.mjs
+          test -s ui/dist/style.css
+          node -e "const s=require('fs').readFileSync('ui/dist/index.mjs','utf8'); if(!/export\s*\{[^}]*mount/.test(s)) { console.error('dist/index.mjs 没有导出 mount'); process.exit(1) }"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ui-dist
+          path: ui/dist
+          if-no-files-found: error
+
+  dist:
+    name: build ${{ matrix.goos }}/${{ matrix.goarch }}
+    needs: [test, ui]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { goos: linux,   goarch: amd64, ext: '' }
+          - { goos: linux,   goarch: arm64, ext: '' }
+          - { goos: darwin,  goarch: arm64, ext: '' }
+          - { goos: windows, goarch: amd64, ext: '.exe' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+      - uses: actions/download-artifact@v4
+        with:
+          name: ui-dist
+          path: ui/dist
+
+      - name: build binary
+        env:
+          CGO_ENABLED: '0'
+          GOOS: ${{ matrix.goos }}
+          GOARCH: ${{ matrix.goarch }}
+        run: |
+          mkdir -p out
+          go build -trimpath -ldflags "-s -w -buildid=" \
+            -o "out/namerewrite${{ matrix.ext }}" .
+          ls -l out/
+
+      - name: stage plugin tree
+        run: |
+          VERSION=$(grep -m1 '^version:' manifest.yaml | awk '{print $2}' | tr -d '"')
+          echo "PKG=NameRewrite-$VERSION-${{ matrix.goos }}-${{ matrix.goarch }}" >> "$GITHUB_ENV"
+          # 解压后必须是 NameRewrite/ 才能直接丢进插件目录
+          mkdir -p dist/NameRewrite/ui
+          cp manifest.yaml icon.png dist/NameRewrite/
+          cp "out/namerewrite${{ matrix.ext }}" dist/NameRewrite/
+          cp -r presets dist/NameRewrite/
+          cp ui/index.html ui/panel.html dist/NameRewrite/ui/
+          cp -r ui/dist dist/NameRewrite/ui/dist
+          chmod +x dist/NameRewrite/namerewrite 2>/dev/null || true
+          find dist/NameRewrite -type f | sort
+          du -sh dist/NameRewrite
+
+      - name: package zip
+        run: |
+          cd dist
+          zip -qr "$PKG.zip" NameRewrite
+          ls -l "$PKG.zip"
+
+      - name: package tar.gz
+        if: matrix.goos != 'windows'
+        run: |
+          cd dist
+          tar -czf "$PKG.tar.gz" NameRewrite
+          ls -l "$PKG.tar.gz"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pkg-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+          if-no-files-found: error
+
+  publish:
+    name: publish release
+    needs: dist
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          pattern: pkg-*
+          merge-multiple: true
+
+      - name: checksums
+        run: |
+          cd artifacts
+          sha256sum *.zip *.tar.gz > checksums.txt
+          cat checksums.txt
+
+      - name: resolve version
+        run: |
+          VERSION=$(grep -m1 '^version:' manifest.yaml | awk '{print $2}' | tr -d '"')
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TAG=${GITHUB_REF_NAME}" >> "$GITHUB_ENV"
+
+      - name: sanity check tag matches manifest
+        run: |
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "::error::tag $TAG 与 manifest.yaml version $VERSION 不一致"
+            exit 1
+          fi
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.TAG }}
+          name: NameRewrite ${{ env.VERSION }}
+          draft: false
+          prerelease: false
+          generate_release_notes: true
+          append_body: true
+          body: |
+            ## 安装
+
+            ```bash
+            cd /path/to/moviepilot/config/plugins
+            unzip NameRewrite-${{ env.VERSION }}-linux-amd64.zip    # 按平台选择
+            chmod +x NameRewrite/namerewrite
+            docker restart moviepilot-neo
+            ```
+
+            插件目录结构为 `NameRewrite/`，解压后放到插件目录即可。ARM 主机（树莓派、ARM NAS）选 `linux-arm64`；Windows 主机选 `windows-amd64`（含 `.exe`）。
+          files: |
+            artifacts/*.zip
+            artifacts/*.tar.gz
+            artifacts/checksums.txt
