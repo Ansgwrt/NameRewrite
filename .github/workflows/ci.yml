@@ -55,3 +55,40 @@ jobs:
             git diff --stat -- ui/dist
             exit 1
           fi
+
+  conformance:
+    name: plugin API v1 conformance
+    runs-on: ubuntu-latest
+    # 用上游 pkg/pluginsdk/conformance 真拉起插件进程跑握手验收。
+    # 这一步比 go test 强：JSON tag 漂移、路由改名、握手协议变动都会在这里炸，
+    # 而不是等用户装上插件发现面板空白。
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+
+      - name: build plugin binary
+        run: |
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o namerewrite .
+          ls -l namerewrite
+
+      - name: assert frontend assets declared in manifest
+        run: |
+          test -s ui/dist/index.mjs || { echo "::error::ui/dist/index.mjs 缺失（manifest 声明了 esm_entry）"; exit 1; }
+          test -s ui/dist/style.css || { echo "::error::ui/dist/style.css 缺失（manifest 声明了 esm_css）"; exit 1; }
+          test -s ui/index.html   || { echo "::error::ui/index.html 缺失（manifest 声明了 iframe_entry）"; exit 1; }
+
+      - name: conformance (full, with process handshake)
+        run: go run ./cmd/conformance-check -dir . -core v2.0.0-go -timeout 15s
+
+      - name: upload report on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: conformance-report
+          path: |
+            namerewrite
+          retention-days: 3
+

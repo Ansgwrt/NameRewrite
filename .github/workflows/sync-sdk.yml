@@ -81,8 +81,23 @@ jobs:
             --exclude 'go.mod' --exclude 'go.sum' \
             --exclude '*_test.go' --exclude 'VENDORED.md' \
             /tmp/upstream/pkg/pluginsdk/ sdk/pluginsdk/
+
+          # 副本唯一的改动：把 SDK 内部对上游 module 路径的绝对 import 改成本仓库路径。
+          # 上游 pkg/pluginsdk 自带 go.mod，子包（如 conformance/）里写的是
+          # github.com/4Nest/moviepilot-neo-go/pkg/pluginsdk —— 复制过来后会因为在
+          # 本仓库 module 里找不到该路径而编译失败，必须重写。
+          UPSTREAM_PKG='github.com/4Nest/moviepilot-neo-go/pkg/pluginsdk'
+          OWN_PKG='github.com/Ansgwrt/NameRewrite/sdk/pluginsdk'
+          if grep -rl "$UPSTREAM_PKG" sdk/pluginsdk --include='*.go' > /tmp/rewrite.txt && [ -s /tmp/rewrite.txt ]; then
+            xargs -r sed -i "s#$UPSTREAM_PKG#$OWN_PKG#g" < /tmp/rewrite.txt
+            echo "重写 import 的文件："
+            cat /tmp/rewrite.txt
+          else
+            echo "无需重写 import"
+          fi
+
           echo "--- 同步后的文件 ---"
-          find sdk/pluginsdk -maxdepth 1 -type f | sort
+          find sdk/pluginsdk -type f | sort
 
       - name: 更新 VENDORED.md
         if: steps.check.outputs.skip != 'true'

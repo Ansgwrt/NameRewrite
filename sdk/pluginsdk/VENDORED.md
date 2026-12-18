@@ -9,7 +9,7 @@
 | 项 | 值 |
 |---|---|
 | 上游仓库 | https://github.com/4Nest/moviepilot-neo-go |
-| 上游 tag | `v1.0.4`（commit `e69335882646ca9f3b8b51f0ebb47b0776cf0303`） |
+| 上游 tag | `main`（commit `60e398b8edb212a94563083955e106950cf4b7e9`） |
 | 同步时间 | 2026-12-18 |
 | 唯一外部依赖 | `gopkg.in/yaml.v3 v3.0.1` |
 
@@ -54,4 +54,32 @@ go build ./... && go vet ./... && go test ./...
 - 上游 `pkg/pluginsdk/go.mod` / `go.sum` **不要**复制进来，本仓库用根 go.mod 统一管理。
 - 上游 `*_test.go` 不复制（依赖上游内部夹具）。
 - `VENDORED.md` 必须排除，否则 `--delete` 会把这个文件删掉。
-- 副本唯一的改动：`plugins/namerewrite/...` 的内部 import 前缀换成 `github.com/Ansgwrt/NameRewrite/...`。
+- 副本唯一的改动：**SDK 内部对上游 module 路径的绝对 import 要改成本仓库路径**。上游 `pkg/pluginsdk` 自带 go.mod，像 `pkg/pluginsdk/conformance/conformance.go` 里写的是 `github.com/4Nest/moviepilot-neo-go/pkg/pluginsdk`，原样复制到本仓库后找不到该 module，直接编译失败。同步脚本用 sed 统一替换：
+
+```bash
+sed -i 's#github.com/4Nest/moviepilot-neo-go/pkg/pluginsdk#github.com/Ansgwrt/NameRewrite/sdk/pluginsdk#g' \
+  $(grep -rl 'github.com/4Nest/moviepilot-neo-go/pkg/pluginsdk' sdk/pluginsdk --include='*.go')
+```
+
+## 一致性验收（conformance）
+
+上游 `conformance` 包不只是静态检查 —— `conformance.Run(ctx, pluginDir, opts)` 会：
+
+1. 校验 manifest + 核心版本兼容
+2. 检查二进制、`ui.esm_entry`、`ui.esm_css` 真实存在
+3. **启动伪宿主 UDS + 真拉起插件进程**
+4. 验 `/_internal/health` 握手、错误 token 401、`/_internal/init`、`/_internal/ui-schema`
+5. 关闭 stdin，要求 ≤1s 内退出（父进程看护语义）
+
+CI 的 `conformance` job 就跑这个（`cmd/conformance-check`）。它挡的是编译期根本看不见的东西：
+
+| 变化 | conformance 会炸吗 |
+|---|---|
+| 握手响应字段改名 | 会 |
+| socket / token 环境变量名变动 | 会（进程起不来或 401 不过） |
+| `ui-schema` 接口路径或形状变化 | 会 |
+| stdin EOF 退出语义变成挂死 | 会（超时） |
+| manifest 字段校验加严 | 会 |
+
+`conformance` 靠 `/tmp` 建临时目录，所以 Windows 上只能 `-skip-process` 跑静态部分。
+
