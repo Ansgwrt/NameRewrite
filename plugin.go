@@ -40,7 +40,7 @@ func (p *NameRewritePlugin) Manifest() pluginsdk.Manifest {
 		ID:               PluginID,
 		StorageNamespace: PluginID,
 		Name:             "整理重命名改写器",
-		Version:          "1.1.5",
+		Version:          "1.1.6",
 		MinCoreVersion:   "1.0.0",
 		Description:      "通过 transfer.rename 同步 Hook 在整理落盘前链式改写目标文件名（含伴生字幕）：逐条字面/正则替换、仅作用于文件名末段、带只读预演，承接旧 Python 版 SmartRename 的自定义替换表能力。",
 		Author:           "Ansgwrt",
@@ -63,21 +63,36 @@ func (p *NameRewritePlugin) Manifest() pluginsdk.Manifest {
 		Resources: pluginsdk.ResourcesSpec{MaxMemoryMB: 128},
 		HTTPProxy: pluginsdk.HTTPProxySpec{Enabled: true, MaxBodyMB: 8, MaxConcurrency: 4},
 		// 与 manifest.yaml 的 ui 段严格对应：插件导出标准 mount(container, ctx)，
-		// 样式由宿主按 esm_css 注入 ShadowRoot；community 级降级入口是 ui/index.html。
+		// 样式由宿主按 esm_css 注入 ShadowRoot；community 级降级入口是 ui/panel.html。
+		// ⚠ 入口文件名不能叫 index.html：宿主用 http.ServeFile 服务插件静态资产，
+		// 而 net/http 的 serveFile 对以 /index.html 结尾的请求会 301 到 "./"（目录），
+		// 结果 iframe 落在 /ui/ 上拿 404 "not found"。panel.html 不含该后缀，正常 302 到 signed URL。
 		// v1.0.3 的 UISpec 结构体没有 iframe_entry 字段，该值只写在 manifest.yaml 里，
 		// 由支持 Plugin API v1 完整规范的宿主（v1.0.4+）读取，旧宿主忽略即可。
 		UI: pluginsdk.UISpec{
 			Mode:          pluginsdk.RenderModeHybrid,
 			ESMEntry:      "ui/dist/index.mjs",
 			ESMCSS:        "ui/dist/style.css",
-			IframeEntry:   "ui/index.html",
+			IframeEntry:   "ui/panel.html",
 			MountProtocol: pluginsdk.MountProtocolMount,
 		},
 	}
 }
 
 // Init 在宿主握手时加载配置并编译规则。
-func (p *NameRewritePlugin) Init(_ context.Context, host *pluginsdk.HostClient, req pluginsdk.InitRequest) (*pluginsdk.InitResponse, error) {
+func (p *NameRewritePlugin) Init(ctx context.Context, host *pluginsdk.HostClient, req pluginsdk.InitRequest) (*pluginsdk.InitResponse, error) {
+	// 宿主在「重新挂载 / 热重载 / 重装」瞬间可能把空 config 递进来（v1.0.4 实测：子进程收到 {}），
+	// 若直接采用默认值就会把 enabled 报成 false、规则清零 —— 宿主据此判定「业务已停用」，
+	// 同时 Hook 也真的不再改写。这里主动回拉一次真实配置，避免一次时序抖动把插件打回默认状态。
+	if len(req.Config) == 0 && host != nil {
+		if got, err := host.ConfigGet(ctx); err == nil && len(got) > 0 {
+			req.Config = got
+			pluginsdk.LogInfo("Init 收到空配置，已从宿主回拉", map[string]any{
+				"keys": len(got),
+			})
+		}
+	}
+
 	p.mu.Lock()
 	p.host = host
 	p.cfg = rewrite.MergeConfig(rewrite.DefaultConfig(), req.Config)
