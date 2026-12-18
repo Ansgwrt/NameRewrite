@@ -1,0 +1,184 @@
+name: sync-sdk
+
+# 上游 pkg/pluginsdk 变了但插件没跟上，症状是「编译通过、运行时静默失效」。
+# 这个 workflow 就是不让那种情况发生：定期比对 + 契约测试 + 自动 PR / issue。
+
+on:
+  schedule:
+    - cron: '0 3 * * 1'   # 每周一 03:00 UTC = 北京时间 11:00
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: '上游 ref（tag / 分支 / commit）；留空自动取最新 v* tag'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+env:
+  GO_VERSION: '1.27'
+  UPSTREAM_REPO: https://github.com/4Nest/moviepilot-neo-go.git
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          cache: true
+
+      - name: 解析上游 ref 与 commit
+        id: up
+        run: |
+          set -euo pipefail
+          REF="${{ inputs.ref }}"
+          if [ -z "$REF" ]; then
+            REF=$(git ls-remote --tags --refs "$UPSTREAM_REPO" 'v*' \
+                  | awk -F/ '{print $NF}' | sort -V | tail -1)
+          fi
+          [ -n "$REF" ] || { echo "::error::没解析到上游 ref"; exit 1; }
+
+          # annotated tag 要取 ^{} 指向的 commit
+          SHA=$(git ls-remote "$UPSTREAM_REPO" "refs/tags/${REF}^{}" | awk '{print $1}')
+          if [ -z "$SHA" ]; then
+            SHA=$(git ls-remote "$UPSTREAM_REPO" "$REF" | awk '{print $1}')
+          fi
+          [ -n "$SHA" ] || { echo "::error::解析 $REF 的 commit 失败"; exit 1; }
+
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "sha=$SHA" >> "$GITHUB_OUTPUT"
+          echo "上游 $REF = $SHA"
+
+      - name: 与本地记录比对
+        id: check
+        run: |
+          set -euo pipefail
+          CURRENT=$(grep -oE '\b[0-9a-f]{40}\b' sdk/pluginsdk/VENDORED.md | head -1 || true)
+          echo "本地记录: ${CURRENT:-<无>}"
+          echo "上游 commit: ${{ steps.up.outputs.sha }}"
+          if [ "$CURRENT" = "${{ steps.up.outputs.sha }}" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "已同步，跳过"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 拉取上游 SDK
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "${{ steps.up.outputs.ref }}" "$UPSTREAM_REPO" /tmp/upstream
+          git -C /tmp/upstream rev-parse HEAD
+          rsync -a --delete \
+            --exclude 'go.mod' --exclude 'go.sum' \
+            --exclude '*_test.go' --exclude 'VENDORED.md' \
+            /tmp/upstream/pkg/pluginsdk/ sdk/pluginsdk/
+          echo "--- 同步后的文件 ---"
+          find sdk/pluginsdk -maxdepth 1 -type f | sort
+
+      - name: 更新 VENDORED.md
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          REF="${{ steps.up.outputs.ref }}"
+          SHA="${{ steps.up.outputs.sha }}"
+          TODAY=$(date -u +%Y-%m-%d)
+
+          python3 - "$REF" "$SHA" "$TODAY" <<'PY'
+          import re, sys, pathlib
+          ref, sha, today = sys.argv[1:4]
+          p = pathlib.Path("sdk/pluginsdk/VENDORED.md")
+          text = p.read_text(encoding="utf-8")
+          text = re.sub(r"\| 上游 tag \|.*\|", f"| 上游 tag | `{ref}`（commit `{sha}`） |", text)
+          text = re.sub(r"\| 同步时间 \|.*\|", f"| 同步时间 | {today} |", text)
+          text = re.sub(
+              r"git clone --depth 1 --branch \S+ https://github\.com/4Nest/moviepilot-neo-go\.git",
+              f"git clone --depth 1 --branch {ref} https://github.com/4Nest/moviepilot-neo-go.git",
+              text,
+          )
+          p.write_text(text, encoding="utf-8")
+          print(text.split("## 自动同步")[0])
+          PY
+
+      - name: 构建与契约校验
+        id: verify
+        if: steps.check.outputs.skip != 'true'
+        run: |
+          set -uo pipefail
+          : > /tmp/verify.log
+          ok=true
+          for step in "go build ./..." "go vet ./..." "go test -count=1 ./..."; do
+            echo "### $step" >> /tmp/verify.log
+            if $step >> /tmp/verify.log 2>&1; then
+              echo "  ✅ $step"
+            else
+              echo "  ❌ $step"
+              ok=false
+            fi
+          done
+          echo "--- 日志尾部 ---"
+          tail -40 /tmp/verify.log
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+
+      - name: 校验通过 → 开 PR
+        if: steps.check.outputs.skip != 'true' && steps.verify.outputs.ok == 'true'
+        uses: peter-evans/create-pull-request@v6
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: chore/sync-sdk
+          delete-branch: true
+          commit-message: "chore(sdk): 同步上游 pkg/pluginsdk 到 ${{ steps.up.outputs.ref }}"
+          title: "chore(sdk): 同步上游 pkg/pluginsdk 到 ${{ steps.up.outputs.ref }}"
+          body: |
+            自动同步上游 `pkg/pluginsdk` 副本。
+
+            | 项 | 值 |
+            |---|---|
+            | 上游 ref | `${{ steps.up.outputs.ref }}` |
+            | 上游 commit | `${{ steps.up.outputs.sha }}` |
+
+            `go build` / `go vet` / `go test`（含 `contract/` 契约测试）全部通过。
+
+            合并前请人工过一眼 diff —— 契约测试覆盖的是**已知**契约，新增能力不会被它拦。
+          labels: |
+            dependencies
+
+      - name: 校验失败 → 开 issue 而不是 PR
+        if: steps.check.outputs.skip != 'true' && steps.verify.outputs.ok != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          BODY=$(cat <<EOF
+          上游 \`pkg/pluginsdk\` 更新到 \`${{ steps.up.outputs.ref }}\`（\`${{ steps.up.outputs.sha }}\`）后，本仓库构建或契约测试失败。**需要人工适配**，所以没有自动开 PR。
+
+          ## 校验日志
+
+          \`\`\`
+          $(tail -80 /tmp/verify.log)
+          \`\`\`
+
+          ## 处理步骤
+
+          1. 本地执行 workflow 的「拉取上游 SDK」与「更新 VENDORED.md」两步，把新 SDK 拉到 \`sdk/pluginsdk/\`
+          2. \`go build ./... && go vet ./... && go test ./...\` 定位失败点
+          3. 看了 \`sdk/pluginsdk/VENDORED.md\` 的「契约测试挡什么」表，判断是适配代码还是更新快照
+          4. 改完提交，闭环关闭本 issue
+          EOF
+          )
+          TITLE="SDK 同步失败：上游 ${{ steps.up.outputs.ref }} 需要人工适配"
+          EXISTING=$(gh issue list --state open --search "$TITLE in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$EXISTING" ]; then
+            gh issue comment "$EXISTING" --body "$BODY"
+            echo "已追加到 issue #$EXISTING"
+          else
+            gh issue create --title "$TITLE" --body "$BODY"
+          fi

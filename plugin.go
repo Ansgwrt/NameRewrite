@@ -70,6 +70,7 @@ func (p *NameRewritePlugin) Manifest() pluginsdk.Manifest {
 			Mode:          pluginsdk.RenderModeHybrid,
 			ESMEntry:      "ui/dist/index.mjs",
 			ESMCSS:        "ui/dist/style.css",
+			IframeEntry:   "ui/index.html",
 			MountProtocol: pluginsdk.MountProtocolMount,
 		},
 	}
