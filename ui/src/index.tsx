@@ -42,18 +42,81 @@ export type PluginMountContext = PluginTheme
  * 交互范本 = 宿主「工具 → 自定义词表」：源码视图 + 行号槽 + 语法着色 +
  * 章节大纲 + 片段板 + 实时预览 + ⌘S 直存，规则逐行写 `匹配 => 替换`。
  */
+
+/**
+ * 面板样式是否已生效的探针。
+ *
+ * 宿主把 `manifest.ui.esm_css` 以 `<link rel="stylesheet">` 插进 ShadowRoot
+ * 之后**立刻**调用 mount（`EsmPluginMount.tsx:192-228`），此时 link 还没下载完，
+ * 模板插进 DOM 的那一刻是「无样式」状态：14 个 `<svg viewBox="0 0 24 24">` 没有
+ * 内联尺寸、按容器宽度撑满，状态条文字也裸排 —— 肉眼就是一帧巨型圆弧加一排
+ * 挤在一起的文字。
+ *
+ * `.stage` 的 `position: relative` 只由 panel.css 提供、默认是 static，
+ * 拿它当「样式到位」的信号比数固定帧数可靠。
+ */
+function isPanelStyled(el: HTMLElement): boolean {
+  const probe = el.querySelector('.stage')
+  if (!probe) return false
+  try {
+    return window.getComputedStyle(probe).position === 'relative'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * 样式到位前先把面板藏起来，避免无样式帧闪现；最多等 2.5s 就放行，
+ * CSS 加载失败时面板也不会永久不可见。
+ */
+function revealWhenStyled(el: HTMLElement): void {
+  let done = false
+  const reveal = () => {
+    if (done) return
+    done = true
+    el.style.visibility = ''
+  }
+
+  const startedAt = Date.now()
+  const tick = () => {
+    if (isPanelStyled(el) || Date.now() - startedAt > 2500) {
+      reveal()
+      return
+    }
+    requestAnimationFrame(tick)
+  }
+
+  try {
+    const root = el.getRootNode() as unknown as ParentNode
+    const link = root?.querySelector?.('link[rel="stylesheet"]') as HTMLLinkElement | null
+    if (link) {
+      link.addEventListener('load', () => requestAnimationFrame(tick), { once: true })
+      link.addEventListener('error', reveal, { once: true })
+    }
+  } catch {
+    // 拿不到 ShadowRoot 时退回纯 rAF 轮询
+  }
+
+  requestAnimationFrame(tick)
+}
+
 export function mount(container: HTMLElement, ctx?: PluginMountContext): () => void {
   container.classList.add('nr-panel')
 
+  // 先藏后显：等 esm_css 生效（见 revealWhenStyled），杜绝无样式帧闪现
+  container.style.visibility = 'hidden'
   container.innerHTML = PANEL_TEMPLATE
 
   const dispose = mountPanelRuntime(container, ctx)
+
+  revealWhenStyled(container)
 
   return () => {
     try {
       dispose?.()
     } finally {
       container.innerHTML = ''
+      container.style.visibility = ''
       container.classList.remove('nr-panel')
     }
   }

@@ -714,7 +714,7 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
             var empty = document.createElement('div');
             empty.className = 'preview-empty';
             empty.innerHTML =
-              '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v2M12 19v2M5 12H3M21 12h-2M7 7 5.5 5.5M18.5 18.5 17 17M7 17l-1.5 1.5M18.5 5.5 17 7"/></svg>';
+              '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v2M12 19v2M5 12H3M21 12h-2M7 7 5.5 5.5M18.5 18.5 17 17M7 17l-1.5 1.5M18.5 5.5 17 7"/></svg>';
             var t = document.createElement('span');
             t.textContent = state.query.trim() ? '没有匹配当前搜索词的规则' : '当前替换表暂无可预览规则';
             empty.appendChild(t);
