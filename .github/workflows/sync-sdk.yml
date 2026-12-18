@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       ref:
-        description: '上游 ref（tag / 分支 / commit）；留空自动取最新 v* tag'
+        description: '上游 ref（tag / 分支 / commit）；留空默认跟 main'
         required: false
         default: ''
 
