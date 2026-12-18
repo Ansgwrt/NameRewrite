@@ -39,15 +39,20 @@ jobs:
         id: up
         run: |
           set -euo pipefail
+          # 默认跟 main 而不是最新 tag：SDK 是纯协议定义，main 上通常是向后兼容的增量，
+          # 跟着走能第一时间拿到新字段；而 tag 之间的窗口期可能长达数周。
+          # 破坏性改动不靠"跟得保守"来防，靠 contract/ 与 conformance job 挡住。
           REF="${{ inputs.ref }}"
           if [ -z "$REF" ]; then
-            REF=$(git ls-remote --tags --refs "$UPSTREAM_REPO" 'v*' \
-                  | awk -F/ '{print $NF}' | sort -V | tail -1)
+            REF="main"
           fi
           [ -n "$REF" ] || { echo "::error::没解析到上游 ref"; exit 1; }
 
-          # annotated tag 要取 ^{} 指向的 commit
+          # annotated tag 要取 ^{} 指向的 commit；分支/tag 都试
           SHA=$(git ls-remote "$UPSTREAM_REPO" "refs/tags/${REF}^{}" | awk '{print $1}')
+          if [ -z "$SHA" ]; then
+            SHA=$(git ls-remote "$UPSTREAM_REPO" "refs/heads/${REF}" | awk '{print $1}')
+          fi
           if [ -z "$SHA" ]; then
             SHA=$(git ls-remote "$UPSTREAM_REPO" "$REF" | awk '{print $1}')
           fi
