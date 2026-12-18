@@ -403,7 +403,7 @@
   width: 44px;
   height: 4px;
   border-radius: 999px;
-  background: var(--border-hairline);
+  background: var(--border-strong);
   transition: background .12s ease, width .12s ease;
 }
 .nr-panel .wb-resize:hover::before,
@@ -420,29 +420,25 @@
    （LINE_HEIGHT=22 是 JS 常量，行高一动高亮层就和 textarea 错位）。
    ═══════════════════════════════════════════════════════════════════ */
 @media (max-width: 820px) {
-  /* 顶部状态条：压成一行，左组可横向滑动 */
+  /* 顶部状态条：允许换行，不再横向滑动（滑动会把右侧按钮推远，看着像错位） */
   .nr-panel .topbar {
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     gap: 6px;
     padding: 0 0 8px;
     margin-bottom: 8px;
   }
-  .nr-panel .topbar-group { flex-wrap: nowrap; gap: 5px; }
-  .nr-panel .topbar-group:first-child {
-    flex: 1 1 auto; min-width: 0;
-    overflow-x: auto; overflow-y: hidden;
-    scrollbar-width: none;
-  }
-  .nr-panel .topbar-group:first-child::-webkit-scrollbar { display: none; }
+  .nr-panel .topbar-group { flex-wrap: wrap; gap: 5px; min-width: 0; }
+  .nr-panel .topbar-group:first-child { flex: 1 1 auto; }
   .nr-panel .topbar-group:last-child { flex: 0 0 auto; }
 
-  /* 状态胶囊只留数字：文字节点靠 font-size:0 吃掉，#stateText 单独还原 */
-  .nr-panel .status-chip { font-size: 0; height: 24px; padding: 0 8px; gap: 5px; }
-  .nr-panel .status-chip #stateText { font-size: 11px; }
+  /* 状态胶囊：保留「规则 / 启用 / 命中」标签，只缩字号与内边距。
+     早先版本用 font-size:0 只留数字，结果三个纯数字并排、标签全丢，
+     看着像错位也读不出含义——省下的 30px 不值得。 */
+  .nr-panel .status-chip { font-size: 10px; height: 22px; padding: 0 7px; gap: 4px; }
   .nr-panel .status-chip b { font-size: 11px; }
 
   /* 开关只留滑块，去掉「启用改写」四个字 */
-  .nr-panel .topbar .switch { gap: 0; }
+  .nr-panel .topbar .switch { gap: 6px; }
   .nr-panel .topbar .switch > span:last-child { display: none; }
   .nr-panel .switch .track { width: 32px; height: 18px; }
   .nr-panel .switch .track::after { width: 14px; height: 14px; }
@@ -492,15 +488,17 @@
   .nr-panel .snippet-body { gap: 4px; margin-top: 5px; }
   .nr-panel .snip { padding: 3px 7px; font-size: 11px; }
 
-  /* 代码区：把高度还给编辑器。dvh 已排除浏览器地址栏 */
+  /* 代码区：把高度还给编辑器。dvh 已排除浏览器地址栏；
+     用户拖过的高度优先（--nr-wb-h），没拖过才按视口算 */
   .nr-panel .workbench {
-    height: calc(100vh - 248px);
     height: clamp(340px, calc(100dvh - 248px), 780px);
+    height: var(--nr-wb-h, clamp(340px, calc(100dvh - 248px), 780px));
     min-height: 0;
     border-radius: 8px;
   }
-  /* 手机上高度跟着视口走，没有拖拽的必要（也容易和页面滚动打架） */
-  .nr-panel .wb-resize { display: none; }
+  /* 把手在窄屏保留（手指拖得住），只是压薄一点 */
+  .nr-panel .wb-resize { height: 12px; }
+  .nr-panel .wb-resize::before { width: 56px; height: 5px; }
   .nr-panel .gutter { flex: 0 0 34px; width: 34px; }
   .nr-panel .gutter-line { padding: 0 6px 0 2px; gap: 3px; }
   .nr-panel .backdrop-inner, .nr-panel .code-area { padding: 10px 12px; }
@@ -515,8 +513,11 @@
 
 /* 更窄的机型（≤400px，iPhone SE 等）：再缩一档 */
 @media (max-width: 400px) {
-  .nr-panel .status-chip { padding: 0 6px; gap: 4px; }
+  .nr-panel .status-chip { padding: 0 6px; gap: 3px; font-size: 9px; }
   /* 「启用 N」与旁边的开关重复，窄屏下让位给「规则 / 命中」 */
   .nr-panel .topbar-group:first-child > .status-chip:nth-child(3) { display: none; }
-  .nr-panel .workbench { height: clamp(320px, calc(100dvh - 236px), 720px); }
+  .nr-panel .workbench {
+    height: clamp(320px, calc(100dvh - 236px), 720px);
+    height: var(--nr-wb-h, clamp(320px, calc(100dvh - 236px), 720px));
+  }
 }

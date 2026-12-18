@@ -1813,6 +1813,23 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
           // 词表高度可调（拖动 / 方向键微调 / 双击恢复）
           initWorkbenchResize();
 
+          // 窄屏下按钮只剩图标（CSS 用 font-size:0 吃掉文本节点），
+          // 补 title 让悬停/长按能看出各自是什么，别让人对着 5 个图标猜
+          (function () {
+            var titles = {
+              addBtn: '新增规则',
+              saveBtn: '保存',
+              outlineBtn: '规则大纲',
+              insertBtn: '插入片段',
+              sandboxBtn: '预演替换',
+              diagBtn: '诊断'
+            };
+            Object.keys(titles).forEach(function (id) {
+              var el = $(id);
+              if (el && !el.getAttribute('title')) el.setAttribute('title', titles[id]);
+            });
+          })();
+
           // 顶部动作
           $('addBtn').addEventListener('click', function () {
             var lines = state.text.split('\n');

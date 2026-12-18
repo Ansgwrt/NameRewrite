@@ -245,13 +245,13 @@ function Qe(f, b) {
     return n.indexOf(N) === 0 && (n = n.slice(N.length) || "/"), n.charAt(0) === "/" ? n : "/" + n;
   }
   function Y(e, n, t) {
-    var a = Te(n), s = { Accept: "application/json" }, i = { method: e, headers: s };
-    t !== void 0 && (s["Content-Type"] = "application/json", i.body = JSON.stringify(t));
+    var a = Te(n), r = { Accept: "application/json" }, s = { method: e, headers: r };
+    t !== void 0 && (r["Content-Type"] = "application/json", s.body = JSON.stringify(t));
     var l;
     if (b && typeof b.fetch == "function")
-      l = b.fetch(a, i);
+      l = b.fetch(a, s);
     else if (typeof fetch == "function")
-      l = fetch(N + a, i);
+      l = fetch(N + a, s);
     else
       return Promise.reject(new Error("宿主能力桥不可用"));
     return Promise.resolve(l).then(function(c) {
@@ -269,29 +269,29 @@ function Qe(f, b) {
       }, 2800);
     }
     try {
-      var s = b && b.toast;
-      if (s) {
-        var i = s[n] || s.info;
-        typeof i == "function" && i(e);
+      var r = b && b.toast;
+      if (r) {
+        var s = r[n] || r.info;
+        typeof s == "function" && s(e);
       }
     } catch {
     }
   }
-  var re = 0;
+  var ie = 0;
   function E() {
-    !b || typeof b.reportHeight != "function" || (clearTimeout(re), re = setTimeout(function() {
+    !b || typeof b.reportHeight != "function" || (clearTimeout(ie), ie = setTimeout(function() {
       try {
         b.reportHeight(f.scrollHeight);
       } catch {
       }
     }, 40));
   }
-  var pe = /^\s*(?:#+\s*)?[=\-*~_]{3,}\s*([^=\-*~_#\r\n]+?)\s*[=\-*~_]{3,}\s*$/, Ne = /^\s*#+\s*(.+?)\s*$/, ie = "()[]{}|*+?^$";
+  var pe = /^\s*(?:#+\s*)?[=\-*~_]{3,}\s*([^=\-*~_#\r\n]+?)\s*[=\-*~_]{3,}\s*$/, Ne = /^\s*#+\s*(.+?)\s*$/, re = "()[]{}|*+?^$";
   function Me(e) {
     if (!e) return !1;
     if (e.indexOf("(?") >= 0 || e.indexOf("\\") >= 0) return !0;
-    for (var n = 0; n < ie.length; n += 1)
-      if (e.indexOf(ie[n]) >= 0) return !0;
+    for (var n = 0; n < re.length; n += 1)
+      if (e.indexOf(re[n]) >= 0) return !0;
     return !1;
   }
   function A(e, n, t) {
@@ -302,43 +302,43 @@ function Qe(f, b) {
   }
   function ve(e, n) {
     for (var t = 0, a = e.length; t < a; ) {
-      var s = e[t];
-      if (s === "\\" && t + 1 < a) {
-        var i = t + 2;
-        e[t + 1] === "x" && t + 3 < a && /^[0-9a-fA-F]{2}$/.test(e.substr(t + 2, 2)) ? i = t + 4 : e[t + 1] === "u" && t + 5 < a && /^[0-9a-fA-F]{4}$/.test(e.substr(t + 2, 4)) && (i = t + 6), A(n, "escape", e.slice(t, i)), t = i;
+      var r = e[t];
+      if (r === "\\" && t + 1 < a) {
+        var s = t + 2;
+        e[t + 1] === "x" && t + 3 < a && /^[0-9a-fA-F]{2}$/.test(e.substr(t + 2, 2)) ? s = t + 4 : e[t + 1] === "u" && t + 5 < a && /^[0-9a-fA-F]{4}$/.test(e.substr(t + 2, 4)) && (s = t + 6), A(n, "escape", e.slice(t, s)), t = s;
         continue;
       }
-      if (s === "(" && e[t + 1] === "?") {
+      if (r === "(" && e[t + 1] === "?") {
         var l = /^\(\?[imsxU-]+:?\)|^\(\?(?:[:=!]|<=|<!|[imsxU-]+:)/.exec(e.slice(t));
         if (l) {
           A(n, "regex", l[0]), t += l[0].length;
           continue;
         }
       }
-      if (ie.indexOf(s) >= 0) {
-        A(n, "regex", s), t += 1;
+      if (re.indexOf(r) >= 0) {
+        A(n, "regex", r), t += 1;
         continue;
       }
-      A(n, "text", s), t += 1;
+      A(n, "text", r), t += 1;
     }
   }
   function Ae(e, n) {
-    var t = e, a = "", s = /([ \t]+)$/.exec(e);
-    s && s.index > 0 && (t = e.slice(0, s.index), a = s[1]);
-    for (var i = 0; i < t.length; ) {
-      var l = t[i];
-      if (l === "\\" && i + 1 < t.length && /[0-9nrt\\]/.test(t[i + 1])) {
-        A(n, "escape", t.slice(i, i + 2)), i += 2;
+    var t = e, a = "", r = /([ \t]+)$/.exec(e);
+    r && r.index > 0 && (t = e.slice(0, r.index), a = r[1]);
+    for (var s = 0; s < t.length; ) {
+      var l = t[s];
+      if (l === "\\" && s + 1 < t.length && /[0-9nrt\\]/.test(t[s + 1])) {
+        A(n, "escape", t.slice(s, s + 2)), s += 2;
         continue;
       }
-      if (l === "$" && i + 1 < t.length) {
-        var c = /^\$\{?\d+\}?|^\$&/.exec(t.slice(i));
+      if (l === "$" && s + 1 < t.length) {
+        var c = /^\$\{?\d+\}?|^\$&/.exec(t.slice(s));
         if (c) {
-          A(n, "escape", c[0]), i += c[0].length;
+          A(n, "escape", c[0]), s += c[0].length;
           continue;
         }
       }
-      A(n, "replacement", l), i += 1;
+      A(n, "replacement", l), s += 1;
     }
     a && A(n, "trailing-space", a);
   }
@@ -356,12 +356,12 @@ function Qe(f, b) {
       return "正则语法错误：" + (a && a.message ? a.message : "无法编译");
     }
   }
-  function _e(e, n, t) {
-    var a = e.trim(), s = [];
+  function Be(e, n, t) {
+    var a = e.trim(), r = [];
     if (!a) return { line: n, raw: e, kind: "empty", tokens: [], pattern: "", replacement: "" };
-    var i = pe.exec(e);
-    if (i)
-      return { line: n, raw: e, kind: "section", sectionTitle: i[1].trim(), tokens: [{ type: "section", text: e }] };
+    var s = pe.exec(e);
+    if (s)
+      return { line: n, raw: e, kind: "section", sectionTitle: s[1].trim(), tokens: [{ type: "section", text: e }] };
     if (a.charAt(0) === "#") {
       var l = Ne.exec(e);
       return {
@@ -377,10 +377,10 @@ function Qe(f, b) {
       if (c) {
         var d = e.slice(0, c.index), h = e.slice(c.index, c.index + c.len), u = e.slice(c.index + c.len), p = /[ \t]+$/.test(u) && u.trim().length > 0, g = d;
         if (t === "plain")
-          for (var v = 0; v < g.length; v += 1) A(s, "text", g[v]);
+          for (var v = 0; v < g.length; v += 1) A(r, "text", g[v]);
         else
-          ve(g, s);
-        A(s, "operator", h), Ae(u, s);
+          ve(g, r);
+        A(r, "operator", h), Ae(u, r);
         var m = null;
         if (!d.trim())
           m = { severity: "error", message: "替换片段不能为空" };
@@ -395,12 +395,12 @@ function Qe(f, b) {
           pattern: d.trim(),
           replacement: u,
           hasTrailingSpace: p,
-          tokens: s,
+          tokens: r,
           diagnostic: m
         };
       }
     }
-    ve(e, s);
+    ve(e, r);
     var w = null;
     if (t === "regex") {
       var y = fe(a);
@@ -415,24 +415,24 @@ function Qe(f, b) {
       kind: w && w.severity === "error" ? "invalid" : "plain",
       pattern: a,
       replacement: "",
-      tokens: s,
+      tokens: r,
       diagnostic: w
     };
   }
-  function Be(e, n) {
-    for (var t = e.split(/\r?\n/), a = new Array(t.length), s = [], i = [], l = { ruleCount: 0, commentCount: 0, replaceCount: 0, plainCount: 0, invalidCount: 0, enabledCount: 0, disabledCount: 0 }, c = -1, d = -1, h = 0; h < t.length; h += 1) {
-      var u = n && n[h] ? n[h] : "plain", p = _e(t[h], h + 1, u);
+  function _e(e, n) {
+    for (var t = e.split(/\r?\n/), a = new Array(t.length), r = [], s = [], l = { ruleCount: 0, commentCount: 0, replaceCount: 0, plainCount: 0, invalidCount: 0, enabledCount: 0, disabledCount: 0 }, c = -1, d = -1, h = 0; h < t.length; h += 1) {
+      var u = n && n[h] ? n[h] : "plain", p = Be(t[h], h + 1, u);
       if (a[h] = p, p.kind === "section")
-        l.commentCount += 1, s.push({ line: p.line, title: p.sectionTitle || p.raw.trim(), count: 0 }), c = s.length - 1;
+        l.commentCount += 1, r.push({ line: p.line, title: p.sectionTitle || p.raw.trim(), count: 0 }), c = r.length - 1;
       else if (p.kind === "comment") {
         if (l.commentCount += 1, p.sectionTitle && p.sectionTitle.length <= 40) {
           var g = h > 0 ? a[h - 1] : null, v = t[h + 1] || "", m = v.trim();
-          (h === 0 || !g || g.kind === "empty") && m && m.charAt(0) !== "#" && (s.push({ line: p.line, title: p.sectionTitle, count: 0 }), c = s.length - 1);
+          (h === 0 || !g || g.kind === "empty") && m && m.charAt(0) !== "#" && (r.push({ line: p.line, title: p.sectionTitle, count: 0 }), c = r.length - 1);
         }
-      } else p.kind !== "empty" && (d += 1, p.ruleIndex = d, p.enabled = !0, l.ruleCount += 1, c >= 0 && (s[c].count += 1), p.kind === "replace" ? l.replaceCount += 1 : p.kind === "plain" ? l.plainCount += 1 : p.kind === "invalid" && (l.invalidCount += 1));
-      p.diagnostic && i.push(Object.assign({ line: p.line }, p.diagnostic));
+      } else p.kind !== "empty" && (d += 1, p.ruleIndex = d, p.enabled = !0, l.ruleCount += 1, c >= 0 && (r[c].count += 1), p.kind === "replace" ? l.replaceCount += 1 : p.kind === "plain" ? l.plainCount += 1 : p.kind === "invalid" && (l.invalidCount += 1));
+      p.diagnostic && s.push(Object.assign({ line: p.line }, p.diagnostic));
     }
-    return { lines: a, sections: s, diagnostics: i, stats: l, totalLines: t.length };
+    return { lines: a, sections: r, diagnostics: s, stats: l, totalLines: t.length };
   }
   var Pe = {
     text: "wt-text",
@@ -448,20 +448,20 @@ function Qe(f, b) {
     if (!e || e.length === 0) return document.createTextNode(" ");
     var t = document.createDocumentFragment();
     return e.forEach(function(a) {
-      var s = document.createElement("span");
-      s.className = Pe[a.type] || "wt-text";
-      var i = a.text.toLowerCase();
-      if (!n || i.indexOf(n) < 0)
-        s.textContent = a.text;
+      var r = document.createElement("span");
+      r.className = Pe[a.type] || "wt-text";
+      var s = a.text.toLowerCase();
+      if (!n || s.indexOf(n) < 0)
+        r.textContent = a.text;
       else {
-        for (var l = 0, c = i.indexOf(n, l); c >= 0; ) {
-          c > l && s.appendChild(document.createTextNode(a.text.slice(l, c)));
+        for (var l = 0, c = s.indexOf(n, l); c >= 0; ) {
+          c > l && r.appendChild(document.createTextNode(a.text.slice(l, c)));
           var d = document.createElement("mark");
-          d.className = "wt-search-hit", d.appendChild(document.createTextNode(a.text.slice(c, c + n.length))), s.appendChild(d), l = c + n.length, c = i.indexOf(n, l);
+          d.className = "wt-search-hit", d.appendChild(document.createTextNode(a.text.slice(c, c + n.length))), r.appendChild(d), l = c + n.length, c = s.indexOf(n, l);
         }
-        l < a.text.length && s.appendChild(document.createTextNode(a.text.slice(l)));
+        l < a.text.length && r.appendChild(document.createTextNode(a.text.slice(l)));
       }
-      t.appendChild(s);
+      t.appendChild(r);
     }), t;
   }
   function Oe(e) {
@@ -483,7 +483,7 @@ function Qe(f, b) {
     me = !!(window.matchMedia && window.matchMedia("(max-width: 820px)").matches);
   } catch {
   }
-  var r = {
+  var i = {
     text: "",
     savedText: "",
     modes: [],
@@ -508,7 +508,7 @@ function Qe(f, b) {
     matches: [],
     matchSet: null,
     currentMatchLine: null
-  }, _ = {};
+  }, B = {};
   function o(e) {
     return f.querySelector("#" + e);
   }
@@ -518,33 +518,33 @@ function Qe(f, b) {
   }
   function Re(e) {
     var n = [], t = [], a = null;
-    return e.forEach(function(s) {
-      var i = s.kind === "regex" ? "regex" : "plain", l = s.pattern || "", c;
-      s.replacement === "" || s.replacement === null || s.replacement === void 0 ? (c = l + " =>", typeof s.replacement == "string" && s.replacement === "" && (c = l + " => ")) : c = l + " => " + s.replacement, s.when && (c += " @@ " + s.when);
-      var d = s.note || "";
-      d && d !== a && (n.push("============= " + d + " ============="), t.push(null), a = d), n.push(c), t.push(i), s.note || (a = null);
+    return e.forEach(function(r) {
+      var s = r.kind === "regex" ? "regex" : "plain", l = r.pattern || "", c;
+      r.replacement === "" || r.replacement === null || r.replacement === void 0 ? (c = l + " =>", typeof r.replacement == "string" && r.replacement === "" && (c = l + " => ")) : c = l + " => " + r.replacement, r.when && (c += " @@ " + r.when);
+      var d = r.note || "";
+      d && d !== a && (n.push("============= " + d + " ============="), t.push(null), a = d), n.push(c), t.push(s), r.note || (a = null);
     }), { text: n.join(`
 `), modes: t, lineCount: n.length };
   }
   function De(e, n) {
-    for (var t = e.split(/\r?\n/), a = [], s = "", i = 0; i < t.length; i += 1) {
-      var l = t[i], c = "", d = l.indexOf("@@");
+    for (var t = e.split(/\r?\n/), a = [], r = "", s = 0; s < t.length; s += 1) {
+      var l = t[s], c = "", d = l.indexOf("@@");
       d >= 0 && (c = l.slice(d + 2).trim(), l = l.slice(0, d));
       var h = l.trim();
       if (h) {
         var u = pe.exec(l);
         if (u) {
-          s = u[1].trim();
+          r = u[1].trim();
           continue;
         }
         if (h.charAt(0) !== "#") {
-          var p = n && i < n.length && n[i] ? n[i] : "plain", g = h, v = "", m = he(l, " => ", "=>");
+          var p = n && s < n.length && n[s] ? n[s] : "plain", g = h, v = "", m = he(l, " => ", "=>");
           m && (g = l.slice(0, m.index).trim(), v = l.slice(m.index + m.len), v = v.replace(/^[ \t]+/, ""), v.length === 0 && (v = "")), g && a.push({
             enabled: !0,
             kind: p === "regex" ? "regex" : "plain",
             pattern: g,
             replacement: v,
-            note: s,
+            note: r,
             when: c || void 0
           });
         }
@@ -553,23 +553,23 @@ function Qe(f, b) {
     return a;
   }
   function He() {
-    var e = r.analysis.lines[r.cursorLine - 1];
+    var e = i.analysis.lines[i.cursorLine - 1];
     return e && e.diagnostic ? e.diagnostic : null;
   }
   function Z() {
-    var e = r.analysis.totalLines, n = r.viewportHeight || 460, t = Math.ceil(n / $) + 2, a = Math.max(0, Math.floor(r.scrollTop / $) - V), s = Math.min(e, a + t + V * 2), i = a * $, l = Math.max(0, (e - s) * $), c = r.query.trim().toLowerCase(), d = o("gutterViewport");
-    d.style.transform = "translateY(-" + r.scrollTop + "px)";
+    var e = i.analysis.totalLines, n = i.viewportHeight || 460, t = Math.ceil(n / $) + 2, a = Math.max(0, Math.floor(i.scrollTop / $) - V), r = Math.min(e, a + t + V * 2), s = a * $, l = Math.max(0, (e - r) * $), c = i.query.trim().toLowerCase(), d = o("gutterViewport");
+    d.style.transform = "translateY(-" + i.scrollTop + "px)";
     var h = document.createDocumentFragment();
-    if (i > 0) {
+    if (s > 0) {
       var u = document.createElement("div");
-      u.style.height = i + "px", h.appendChild(u);
+      u.style.height = s + "px", h.appendChild(u);
     }
-    for (var p = a; p < s; p += 1) {
-      var g = r.analysis.lines[p];
+    for (var p = a; p < r; p += 1) {
+      var g = i.analysis.lines[p];
       if (g) {
         var v = document.createElement("div");
         v.className = "gutter-line", v.dataset.line = String(g.line);
-        var m = g.diagnostic, k = r.matchSet ? r.matchSet.has(g.line) : !1, w = r.cursorLine === g.line;
+        var m = g.diagnostic, k = i.matchSet ? i.matchSet.has(g.line) : !1, w = i.cursorLine === g.line;
         if (m && m.severity === "error" ? v.classList.add("is-error") : m && m.severity === "warning" ? v.classList.add("is-warning") : w ? v.classList.add("is-active") : k && v.classList.add("is-match"), m) {
           v.title = m.message;
           var y = document.createElement("span");
@@ -585,19 +585,19 @@ function Qe(f, b) {
     }
     d.textContent = "", d.appendChild(h);
     var L = o("backdropInner");
-    L.style.transform = "translate3d(-" + r.scrollLeft + "px, -" + r.scrollTop + "px, 0)";
+    L.style.transform = "translate3d(-" + i.scrollLeft + "px, -" + i.scrollTop + "px, 0)";
     var I = document.createDocumentFragment();
-    if (i > 0) {
+    if (s > 0) {
       var M = document.createElement("div");
-      M.style.height = i + "px", I.appendChild(M);
+      M.style.height = s + "px", I.appendChild(M);
     }
-    for (var S = a; S < s; S += 1) {
-      var T = r.analysis.lines[S];
+    for (var S = a; S < r; S += 1) {
+      var T = i.analysis.lines[S];
       if (T) {
         var C = document.createElement("div");
         C.className = "code-row";
-        var O = T.diagnostic, R = r.matchSet ? r.matchSet.has(T.line) : !1, q = r.currentMatchLine === T.line;
-        T.kind === "section" && C.classList.add("is-section"), O && O.severity === "error" ? C.classList.add("is-error") : O && O.severity === "warning" ? C.classList.add("is-warning") : q ? C.classList.add("is-current-match") : R ? C.classList.add("is-match") : r.cursorLine === T.line && C.classList.add("is-active"), C.appendChild(Ie(T.tokens, c)), I.appendChild(C);
+        var O = T.diagnostic, R = i.matchSet ? i.matchSet.has(T.line) : !1, q = i.currentMatchLine === T.line;
+        T.kind === "section" && C.classList.add("is-section"), O && O.severity === "error" ? C.classList.add("is-error") : O && O.severity === "warning" ? C.classList.add("is-warning") : q ? C.classList.add("is-current-match") : R ? C.classList.add("is-match") : i.cursorLine === T.line && C.classList.add("is-active"), C.appendChild(Ie(T.tokens, c)), I.appendChild(C);
       }
     }
     if (l > 0) {
@@ -607,54 +607,54 @@ function Qe(f, b) {
     L.textContent = "", L.appendChild(I);
   }
   function Fe() {
-    var e = r.query.trim().toLowerCase(), n = [];
-    return r.analysis.lines.forEach(function(t) {
+    var e = i.query.trim().toLowerCase(), n = [];
+    return i.analysis.lines.forEach(function(t) {
       if (t.kind !== "empty" && !(e && t.raw.toLowerCase().indexOf(e) < 0)) {
-        if (r.previewFilter === "error") {
+        if (i.previewFilter === "error") {
           if (!t.diagnostic) return;
-        } else if (r.previewFilter === "replace") {
+        } else if (i.previewFilter === "replace") {
           if (t.kind !== "replace") return;
-        } else if (r.previewFilter === "plain") {
+        } else if (i.previewFilter === "plain") {
           if (t.kind !== "plain") return;
-        } else if (r.previewFilter === "section" && t.kind !== "section" && t.kind !== "comment")
+        } else if (i.previewFilter === "section" && t.kind !== "section" && t.kind !== "comment")
           return;
         n.push(t);
       }
     }), n;
   }
   function se() {
-    var e = r.analysis.stats, n = [
+    var e = i.analysis.stats, n = [
       { id: "all", label: "全部", count: e.ruleCount },
       { id: "replace", label: "替换", count: e.replaceCount },
       { id: "plain", label: "字面", count: e.plainCount },
-      { id: "section", label: "分组", count: r.analysis.sections.length }
+      { id: "section", label: "分组", count: i.analysis.sections.length }
     ];
-    r.analysis.diagnostics.length > 0 && n.push({ id: "error", label: "异常", count: r.analysis.diagnostics.length });
+    i.analysis.diagnostics.length > 0 && n.push({ id: "error", label: "异常", count: i.analysis.diagnostics.length });
     var t = o("previewChips");
     t.textContent = "", n.forEach(function(u) {
       var p = document.createElement("button");
-      p.type = "button", p.className = "chip" + (r.previewFilter === u.id ? " active" : ""), p.dataset.filter = u.id;
+      p.type = "button", p.className = "chip" + (i.previewFilter === u.id ? " active" : ""), p.dataset.filter = u.id;
       var g = document.createElement("span");
       g.textContent = u.label;
       var v = document.createElement("span");
       v.className = "n", v.textContent = String(u.count), p.appendChild(g), p.appendChild(v), t.appendChild(p);
     });
-    var a = Fe(), s = r.previewExpanded ? a : a.slice(0, G), i = o("previewList");
-    if (i.textContent = "", s.length === 0) {
+    var a = Fe(), r = i.previewExpanded ? a : a.slice(0, G), s = o("previewList");
+    if (s.textContent = "", r.length === 0) {
       var l = document.createElement("div");
       l.className = "preview-empty", l.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3v2M12 19v2M5 12H3M21 12h-2M7 7 5.5 5.5M18.5 18.5 17 17M7 17l-1.5 1.5M18.5 5.5 17 7"/></svg>';
       var c = document.createElement("span");
-      c.textContent = r.query.trim() ? "没有匹配当前搜索词的规则" : "当前替换表暂无可预览规则", l.appendChild(c), i.appendChild(l);
+      c.textContent = i.query.trim() ? "没有匹配当前搜索词的规则" : "当前替换表暂无可预览规则", l.appendChild(c), s.appendChild(l);
       return;
     }
-    if (s.forEach(function(u) {
+    if (r.forEach(function(u) {
       if (u.kind === "section") {
         var p = document.createElement("button");
         p.type = "button", p.className = "preview-section", p.dataset.line = String(u.line);
         var g = document.createElement("span");
         g.textContent = u.sectionTitle || u.raw.trim();
         var v = document.createElement("span");
-        v.textContent = "L" + u.line, p.appendChild(g), p.appendChild(v), i.appendChild(p);
+        v.textContent = "L" + u.line, p.appendChild(g), p.appendChild(v), s.appendChild(p);
         return;
       }
       if (u.kind === "comment") {
@@ -663,11 +663,11 @@ function Qe(f, b) {
         var k = document.createElement("span");
         k.textContent = u.raw.trim(), k.style.overflow = "hidden", k.style.textOverflow = "ellipsis", k.style.whiteSpace = "nowrap";
         var w = document.createElement("span");
-        w.textContent = "L" + u.line, w.style.fontFamily = "var(--font-mono)", m.appendChild(k), m.appendChild(w), i.appendChild(m);
+        w.textContent = "L" + u.line, w.style.fontFamily = "var(--font-mono)", m.appendChild(k), m.appendChild(w), s.appendChild(m);
         return;
       }
       var y = document.createElement("button");
-      y.type = "button", y.className = "preview-row", y.dataset.line = String(u.line), r.cursorLine === u.line && y.classList.add("is-active"), u.diagnostic && u.diagnostic.severity === "error" && y.classList.add("is-error");
+      y.type = "button", y.className = "preview-row", y.dataset.line = String(u.line), i.cursorLine === u.line && y.classList.add("is-active"), u.diagnostic && u.diagnostic.severity === "error" && y.classList.add("is-error");
       var F = document.createElement("span");
       F.className = "ln", F.textContent = String(u.line);
       var P = document.createElement("div");
@@ -690,104 +690,104 @@ function Qe(f, b) {
         var q = document.createElement("div");
         q.className = "diag " + u.diagnostic.severity, q.textContent = u.diagnostic.message, P.appendChild(q);
       }
-      y.appendChild(F), y.appendChild(P), i.appendChild(y);
-    }), !r.previewExpanded && a.length > G) {
+      y.appendChild(F), y.appendChild(P), s.appendChild(y);
+    }), !i.previewExpanded && a.length > G) {
       var d = document.createElement("div");
       d.style.textAlign = "center", d.style.paddingTop = "4px";
       var h = document.createElement("button");
-      h.type = "button", h.className = "btn sm", h.id = "previewMore", h.textContent = "展开剩余 " + (a.length - G) + " 项", d.appendChild(h), i.appendChild(d);
+      h.type = "button", h.className = "btn sm", h.id = "previewMore", h.textContent = "展开剩余 " + (a.length - G) + " 项", d.appendChild(h), s.appendChild(d);
     }
   }
   function be() {
     var e = o("outlinePop");
     e.textContent = "";
-    var n = r.analysis.sections;
+    var n = i.analysis.sections;
     if (o("outlineCount").textContent = String(n.length), n.length === 0) {
       var t = document.createElement("div");
       t.className = "pop-head", t.textContent = "暂无分组标题", e.appendChild(t);
       return;
     }
     var a = document.createElement("div");
-    a.className = "pop-head", a.textContent = "点击分组快速定位", e.appendChild(a), n.forEach(function(s) {
-      var i = document.createElement("button");
-      i.type = "button", i.className = "pop-item", i.dataset.line = String(s.line);
+    a.className = "pop-head", a.textContent = "点击分组快速定位", e.appendChild(a), n.forEach(function(r) {
+      var s = document.createElement("button");
+      s.type = "button", s.className = "pop-item", s.dataset.line = String(r.line);
       var l = document.createElement("span");
-      l.className = "truncate", l.textContent = s.title;
+      l.className = "truncate", l.textContent = r.title;
       var c = document.createElement("span");
-      c.className = "meta", c.textContent = "L" + s.line + (s.count > 0 ? " · " + s.count : ""), i.appendChild(l), i.appendChild(c), e.appendChild(i);
+      c.className = "meta", c.textContent = "L" + r.line + (r.count > 0 ? " · " + r.count : ""), s.appendChild(l), s.appendChild(c), e.appendChild(s);
     });
   }
   function ee() {
-    var e = r.analysis.stats, n = He(), t = o("statusDiag");
-    n ? (t.className = "", t.textContent = "第 " + r.cursorLine + " 行：" + n.message, t.style.color = n.severity === "error" ? "var(--status-err)" : "var(--status-warn)") : t.className = "hidden", o("statusStats").textContent = "有效规则 " + e.ruleCount + " · 注释 " + e.commentCount + "（替换 " + e.replaceCount + " / 字面 " + e.plainCount + "）", o("statusCursor").textContent = "行 " + r.cursorLine + ", 列 " + r.cursorCol, o("ruleCount").textContent = String(e.ruleCount);
+    var e = i.analysis.stats, n = He(), t = o("statusDiag");
+    n ? (t.className = "", t.textContent = "第 " + i.cursorLine + " 行：" + n.message, t.style.color = n.severity === "error" ? "var(--status-err)" : "var(--status-warn)") : t.className = "hidden", o("statusStats").textContent = "有效规则 " + e.ruleCount + " · 注释 " + e.commentCount + "（替换 " + e.replaceCount + " / 字面 " + e.plainCount + "）", o("statusCursor").textContent = "行 " + i.cursorLine + ", 列 " + i.cursorCol, o("ruleCount").textContent = String(e.ruleCount);
     var a = 0;
-    r.analysis.diagnostics.forEach(function(l) {
+    i.analysis.diagnostics.forEach(function(l) {
       l.severity === "error" && (a += 1);
     });
-    var s = r.analysis.diagnostics.length - a, i = o("diagBtn");
-    r.analysis.diagnostics.length > 0 ? (i.classList.remove("hidden"), i.textContent = a > 0 ? a + " 处语法错误" : s + " 处提醒", i.style.background = a > 0 ? "var(--status-err-soft)" : "var(--status-warn-soft)", i.style.color = a > 0 ? "var(--status-err)" : "var(--status-warn)", i.style.borderColor = "transparent", i.title = r.analysis.diagnostics[0].message) : (i.classList.remove("hidden"), i.textContent = "语法正常", i.style.background = "transparent", i.style.color = "var(--status-ok)", i.style.borderColor = "transparent", i.title = "当前替换表语法检查通过", i.disabled = !0), o("dirtyTag").classList.toggle("hidden", r.text === r.savedText);
+    var r = i.analysis.diagnostics.length - a, s = o("diagBtn");
+    i.analysis.diagnostics.length > 0 ? (s.classList.remove("hidden"), s.textContent = a > 0 ? a + " 处语法错误" : r + " 处提醒", s.style.background = a > 0 ? "var(--status-err-soft)" : "var(--status-warn-soft)", s.style.color = a > 0 ? "var(--status-err)" : "var(--status-warn)", s.style.borderColor = "transparent", s.title = i.analysis.diagnostics[0].message) : (s.classList.remove("hidden"), s.textContent = "语法正常", s.style.background = "transparent", s.style.color = "var(--status-ok)", s.style.borderColor = "transparent", s.title = "当前替换表语法检查通过", s.disabled = !0), o("dirtyTag").classList.toggle("hidden", i.text === i.savedText);
   }
   function K() {
-    r.analysis = Be(r.text, r.modes);
-    var e = r.query.trim().toLowerCase();
-    r.matches = [], e && r.analysis.lines.forEach(function(n) {
-      n.kind !== "empty" && n.raw.toLowerCase().indexOf(e) >= 0 && r.matches.push(n.line);
-    }), r.matchSet = r.matches.length ? new Set(r.matches) : null, r.matches.length > 0 ? (r.matchCursor = r.matchCursor % r.matches.length, r.currentMatchLine = r.matches[r.matchCursor]) : r.currentMatchLine = null, Z(), se(), be(), ee(), xe(), E();
+    i.analysis = _e(i.text, i.modes);
+    var e = i.query.trim().toLowerCase();
+    i.matches = [], e && i.analysis.lines.forEach(function(n) {
+      n.kind !== "empty" && n.raw.toLowerCase().indexOf(e) >= 0 && i.matches.push(n.line);
+    }), i.matchSet = i.matches.length ? new Set(i.matches) : null, i.matches.length > 0 ? (i.matchCursor = i.matchCursor % i.matches.length, i.currentMatchLine = i.matches[i.matchCursor]) : i.currentMatchLine = null, Z(), se(), be(), ee(), xe(), E();
   }
   function xe() {
-    var e = !!r.query;
-    o("searchCount").classList.toggle("hidden", !e), o("searchPrev").classList.toggle("hidden", !e), o("searchNext").classList.toggle("hidden", !e), o("searchClear").classList.toggle("hidden", !e), o("searchCount").textContent = r.matches.length && r.matches.length ? r.matchCursor + 1 + "/" + r.matches.length : "0", o("searchPrev").disabled = r.matches.length === 0, o("searchNext").disabled = r.matches.length === 0;
+    var e = !!i.query;
+    o("searchCount").classList.toggle("hidden", !e), o("searchPrev").classList.toggle("hidden", !e), o("searchNext").classList.toggle("hidden", !e), o("searchClear").classList.toggle("hidden", !e), o("searchCount").textContent = i.matches.length && i.matches.length ? i.matchCursor + 1 + "/" + i.matches.length : "0", o("searchPrev").disabled = i.matches.length === 0, o("searchNext").disabled = i.matches.length === 0;
   }
   function te(e) {
-    r.view = e, Array.prototype.forEach.call(f.querySelectorAll(".segmented button"), function(l) {
+    i.view = e, Array.prototype.forEach.call(f.querySelectorAll(".segmented button"), function(l) {
       l.classList.toggle("active", l.dataset.view === e);
     });
-    var n = o("wbMain"), t = o("codeShell"), a = o("previewPane"), s = o("scopePane");
-    t.classList.toggle("hidden", e === "preview" || e === "scope"), a.classList.toggle("hidden", e === "code" || e === "scope"), s.classList.toggle("hidden", e !== "scope"), n.classList.toggle("split", e === "split"), o("previewHint").classList.toggle("hidden", e !== "preview");
-    var i = o("snippetBar");
-    i && i.classList.toggle("hidden", e === "scope"), (e === "code" || e === "split") && requestAnimationFrame(Q), E();
+    var n = o("wbMain"), t = o("codeShell"), a = o("previewPane"), r = o("scopePane");
+    t.classList.toggle("hidden", e === "preview" || e === "scope"), a.classList.toggle("hidden", e === "code" || e === "scope"), r.classList.toggle("hidden", e !== "scope"), n.classList.toggle("split", e === "split"), o("previewHint").classList.toggle("hidden", e !== "preview");
+    var s = o("snippetBar");
+    s && s.classList.toggle("hidden", e === "scope"), (e === "code" || e === "split") && requestAnimationFrame(Q), E();
   }
   function Q() {
     var e = o("stage");
-    e && e.clientHeight > 0 && (r.viewportHeight = e.clientHeight, Z());
+    e && e.clientHeight > 0 && (i.viewportHeight = e.clientHeight, Z());
   }
   function ne(e, n) {
     for (var t = e.split(`
-`), a = Math.max(1, Math.min(n, t.length)), s = 0, i = 0; i < a - 1; i += 1) s += t[i].length + 1;
-    return { start: s, end: s + (t[a - 1] || "").length };
+`), a = Math.max(1, Math.min(n, t.length)), r = 0, s = 0; s < a - 1; s += 1) r += t[s].length + 1;
+    return { start: r, end: r + (t[a - 1] || "").length };
   }
   function U(e, n) {
-    var t = Math.max(1, Math.min(e, Math.max(1, r.analysis.totalLines)));
-    (r.view === "preview" || r.view === "scope") && te("code"), requestAnimationFrame(function() {
+    var t = Math.max(1, Math.min(e, Math.max(1, i.analysis.totalLines)));
+    (i.view === "preview" || i.view === "scope") && te("code"), requestAnimationFrame(function() {
       var a = o("codeArea");
       if (a) {
-        var s = ne(r.text, t), i = Math.max(0, (t - 1) * $ - Math.floor(r.viewportHeight * 0.32));
-        a.scrollTop = i, r.scrollTop = i, (!n || n.focusEditor !== !1) && a.focus(), a.setSelectionRange(s.start, n && n.selectLine ? s.end : s.start), r.cursorLine = t, r.cursorCol = 1, Z(), ee();
+        var r = ne(i.text, t), s = Math.max(0, (t - 1) * $ - Math.floor(i.viewportHeight * 0.32));
+        a.scrollTop = s, i.scrollTop = s, (!n || n.focusEditor !== !1) && a.focus(), a.setSelectionRange(r.start, n && n.selectLine ? r.end : r.start), i.cursorLine = t, i.cursorCol = 1, Z(), ee();
       }
     });
   }
-  function B(e) {
+  function _(e) {
     if (e) {
       var n = e.selectionStart || 0;
-      r.selStart = e.selectionStart || 0, r.selEnd = e.selectionEnd || n;
+      i.selStart = e.selectionStart || 0, i.selEnd = e.selectionEnd || n;
       var t = e.value.slice(0, n), a = t.lastIndexOf(`
 `);
-      r.cursorLine = t.split(`
-`).length, r.cursorCol = n - a, Z(), ee();
+      i.cursorLine = t.split(`
+`).length, i.cursorCol = n - a, Z(), ee();
     }
   }
   function le(e) {
-    if (r.matches.length !== 0) {
-      r.matchCursor = (r.matchCursor + e + r.matches.length) % r.matches.length;
-      var n = r.matches[r.matchCursor];
-      r.currentMatchLine = n, U(n, { selectLine: !0, focusEditor: !1 }), xe();
+    if (i.matches.length !== 0) {
+      i.matchCursor = (i.matchCursor + e + i.matches.length) % i.matches.length;
+      var n = i.matches[i.matchCursor];
+      i.currentMatchLine = n, U(n, { selectLine: !0, focusEditor: !1 }), xe();
     }
   }
   function qe() {
-    var e = r.analysis.diagnostics;
+    var e = i.analysis.diagnostics;
     if (e.length) {
-      var n = r.diagCursor % e.length, t = e[n];
-      r.diagCursor = (n + 1) % e.length, U(t.line, { selectLine: !0 });
+      var n = i.diagCursor % e.length, t = e[n];
+      i.diagCursor = (n + 1) % e.length, U(t.line, { selectLine: !0 });
     }
   }
   var ye = [
@@ -923,10 +923,10 @@ function Qe(f, b) {
         var a = document.createElement("button");
         a.type = "button", a.className = "snip" + (t.tone === "regex" ? " regex" : "") + (t.tone === "danger" ? " danger" : ""), a.title = t.tpl + `
 点击插入到光标处`;
-        var s = document.createElement("span");
-        if (s.className = "snip-label", s.textContent = t.label, a.appendChild(s), t.tpl !== t.label && t.tpl.trim() !== "") {
-          var i = document.createElement("span");
-          i.className = "snip-sep", i.textContent = "·", a.appendChild(i);
+        var r = document.createElement("span");
+        if (r.className = "snip-label", r.textContent = t.label, a.appendChild(r), t.tpl !== t.label && t.tpl.trim() !== "") {
+          var s = document.createElement("span");
+          s.className = "snip-sep", s.textContent = "·", a.appendChild(s);
           var l = document.createElement("span");
           l.textContent = t.tpl.length > 26 ? t.tpl.slice(0, 26) + "…" : t.tpl, a.appendChild(l);
         }
@@ -955,16 +955,16 @@ function Qe(f, b) {
       t > 0 && de(t);
     } catch {
     }
-    var a = !1, s = 0, i = 0;
+    var a = !1, r = 0, s = 0;
     n.addEventListener("pointerdown", function(c) {
-      a = !0, s = c.clientY, i = e.getBoundingClientRect().height, n.classList.add("is-dragging");
+      a = !0, r = c.clientY, s = e.getBoundingClientRect().height, n.classList.add("is-dragging");
       try {
         n.setPointerCapture(c.pointerId);
       } catch {
       }
       c.preventDefault();
     }), n.addEventListener("pointermove", function(c) {
-      a && (de(i + (c.clientY - s)), E());
+      a && (de(s + (c.clientY - r)), E());
     });
     function l(c) {
       if (a) {
@@ -1000,30 +1000,30 @@ function Qe(f, b) {
     }));
   }
   function W(e) {
-    r.text = e;
+    i.text = e;
     var n = o("codeArea");
     if (n.value !== e) {
-      var t = r.selStart, a = r.selEnd;
-      t > e.length && (t = e.length), a > e.length && (a = e.length), a < t && (a = t), n.value = e, r.selStart = t, r.selEnd = a;
+      var t = i.selStart, a = i.selEnd;
+      t > e.length && (t = e.length), a > e.length && (a = e.length), a < t && (a = t), n.value = e, i.selStart = t, i.selEnd = a;
     }
     K();
   }
   function we(e, n, t) {
-    var a = o("codeArea"), s = r.text, i = typeof r.selStart == "number" ? r.selStart : -1, l = typeof r.selEnd == "number" ? r.selEnd : i;
-    i < 0 && a && (i = a.selectionStart, l = a.selectionEnd), i < 0 && (i = s.length), i < 0 && (i = 0), l < i && (l = i), i > s.length && (i = s.length), l > s.length && (l = s.length);
-    var c = s.lastIndexOf(`
-`, Math.max(0, i - 1)) + 1, d = s.indexOf(`
-`, i), h = d === -1 ? s.length : d, u = s.slice(c, h), p = u.trim() === "", g, v, m = n || 0, k = typeof t == "number" ? t : m;
-    if (l > i)
-      g = s.slice(0, i) + e + s.slice(l), v = i;
+    var a = o("codeArea"), r = i.text, s = typeof i.selStart == "number" ? i.selStart : -1, l = typeof i.selEnd == "number" ? i.selEnd : s;
+    s < 0 && a && (s = a.selectionStart, l = a.selectionEnd), s < 0 && (s = r.length), s < 0 && (s = 0), l < s && (l = s), s > r.length && (s = r.length), l > r.length && (l = r.length);
+    var c = r.lastIndexOf(`
+`, Math.max(0, s - 1)) + 1, d = r.indexOf(`
+`, s), h = d === -1 ? r.length : d, u = r.slice(c, h), p = u.trim() === "", g, v, m = n || 0, k = typeof t == "number" ? t : m;
+    if (l > s)
+      g = r.slice(0, s) + e + r.slice(l), v = s;
     else if (p) {
-      var w = s.slice(h);
-      g = s.slice(0, c) + e + w, v = c;
+      var w = r.slice(h);
+      g = r.slice(0, c) + e + w, v = c;
     } else
-      g = s.slice(0, i) + e + s.slice(i), v = i;
+      g = r.slice(0, s) + e + r.slice(s), v = s;
     W(g), requestAnimationFrame(function() {
       var y = o("codeArea");
-      y && (y.focus(), y.setSelectionRange(v + m, v + k), r.selStart = y.selectionStart, r.selEnd = y.selectionEnd, B(y));
+      y && (y.focus(), y.setSelectionRange(v + m, v + k), i.selStart = y.selectionStart, i.selEnd = y.selectionEnd, _(y));
     });
   }
   function ze(e) {
@@ -1038,9 +1038,9 @@ function Qe(f, b) {
     }
     if (t && e.key === "/") {
       e.preventDefault();
-      var a = n.selectionStart || 0, s = n.selectionEnd || a, i = r.text.lastIndexOf(`
-`, Math.max(0, a - 1)) + 1, l = r.text.indexOf(`
-`, s), c = l === -1 ? r.text.length : l, d = r.text.slice(i, c).split(`
+      var a = n.selectionStart || 0, r = n.selectionEnd || a, s = i.text.lastIndexOf(`
+`, Math.max(0, a - 1)) + 1, l = i.text.indexOf(`
+`, r), c = l === -1 ? i.text.length : l, d = i.text.slice(s, c).split(`
 `), h = d.filter(function(x) {
         return x.trim().length > 0;
       }), u = h.length > 0 && h.every(function(x) {
@@ -1048,47 +1048,47 @@ function Qe(f, b) {
       }), p = d.map(function(x) {
         return x.trim() ? u ? x.replace(/^(\s*)#\s?/, "$1") : "# " + x : x;
       }).join(`
-`), g = r.text.slice(0, i) + p + r.text.slice(c);
+`), g = i.text.slice(0, s) + p + i.text.slice(c);
       W(g), requestAnimationFrame(function() {
         var x = o("codeArea");
-        x.focus(), x.setSelectionRange(i, i + p.length), B(x);
+        x.focus(), x.setSelectionRange(s, s + p.length), _(x);
       });
       return;
     }
     if (t && e.key.toLowerCase() === "d") {
       e.preventDefault();
-      var v = n.selectionStart || 0, m = r.text.lastIndexOf(`
-`, Math.max(0, v - 1)) + 1, k = r.text.indexOf(`
-`, v), w = k === -1 ? r.text.length : k, y = r.text.slice(m, w), F = r.text.slice(0, w) + `
-` + y + r.text.slice(w), P = w + 1 + (v - m);
+      var v = n.selectionStart || 0, m = i.text.lastIndexOf(`
+`, Math.max(0, v - 1)) + 1, k = i.text.indexOf(`
+`, v), w = k === -1 ? i.text.length : k, y = i.text.slice(m, w), F = i.text.slice(0, w) + `
+` + y + i.text.slice(w), P = w + 1 + (v - m);
       W(F), requestAnimationFrame(function() {
         var x = o("codeArea");
-        x.focus(), x.setSelectionRange(P, P), B(x);
+        x.focus(), x.setSelectionRange(P, P), _(x);
       });
       return;
     }
     if (e.altKey && !t && (e.key === "ArrowUp" || e.key === "ArrowDown")) {
       e.preventDefault();
-      var L = n.selectionStart || 0, I = r.text.split(`
-`), M = r.text.slice(0, L).split(`
+      var L = n.selectionStart || 0, I = i.text.split(`
+`), M = i.text.slice(0, L).split(`
 `).length - 1, S = e.key === "ArrowUp" ? M - 1 : M + 1;
       if (S < 0 || S >= I.length) return;
-      var T = L - ne(r.text, M + 1).start, C = I.slice(), O = C[M];
+      var T = L - ne(i.text, M + 1).start, C = I.slice(), O = C[M];
       C[M] = C[S], C[S] = O;
       var R = C.join(`
 `), q = ne(R, S + 1).start + Math.min(T, C[S].length);
       W(R), requestAnimationFrame(function() {
         var x = o("codeArea");
-        x.focus(), x.setSelectionRange(q, q), B(x);
+        x.focus(), x.setSelectionRange(q, q), _(x);
       });
       return;
     }
     if (e.key === "Tab") {
       e.preventDefault();
-      var z = n.selectionStart || 0, Ye = n.selectionEnd || z, Je = r.text.slice(0, z) + "  " + r.text.slice(Ye);
+      var z = n.selectionStart || 0, Ye = n.selectionEnd || z, Je = i.text.slice(0, z) + "  " + i.text.slice(Ye);
       W(Je), requestAnimationFrame(function() {
         var x = o("codeArea");
-        x.focus(), x.setSelectionRange(z + 2, z + 2), B(x);
+        x.focus(), x.setSelectionRange(z + 2, z + 2), _(x);
       });
     }
   }
@@ -1106,7 +1106,7 @@ function Qe(f, b) {
   function ue() {
     var e = o("saveBtn");
     e.disabled = !0;
-    var n = De(r.text, r.modes), t = Ve(), a = {
+    var n = De(i.text, i.modes), t = Ve(), a = {
       enabled: t.enabled,
       media_types: t.media_types,
       categories: t.categories,
@@ -1114,11 +1114,11 @@ function Qe(f, b) {
       rules: n
     };
     Y("POST", N + "/config", a).then(function() {
-      r.savedText = r.text, r.rules = n, r.cfg = a, o("ruleEnabledCount").textContent = String(n.filter(function(s) {
-        return s.enabled !== !1;
+      i.savedText = i.text, i.rules = n, i.cfg = a, o("ruleEnabledCount").textContent = String(n.filter(function(r) {
+        return r.enabled !== !1;
       }).length), ee(), J("已保存 " + n.length + " 条规则", "ok"), Ge();
-    }).catch(function(s) {
-      J("保存失败：" + s.message, "err");
+    }).catch(function(r) {
+      J("保存失败：" + r.message, "err");
     }).finally(function() {
       e.disabled = !1;
     });
@@ -1145,15 +1145,15 @@ function Qe(f, b) {
       })
     ]).then(function(e) {
       var n = e[0] && e[0].data || {}, t = Array.isArray(n.rules) ? n.rules : [];
-      r.cfg = n, r.rules = t, r.modes = t.map(function(l) {
+      i.cfg = n, i.rules = t, i.modes = t.map(function(l) {
         return l.kind === "regex" ? "regex" : "plain";
       });
       var a = Re(t);
-      r.text = a.text, r.savedText = a.text, r.modes = a.modes, o("codeArea").value = r.text, o("enabledChk").checked = ke(n.enabled, !1);
-      var s = Array.isArray(n.media_types) ? n.media_types : ["tv", "movie"];
-      o("mtTv").checked = s.indexOf("tv") >= 0, o("mtMovie").checked = s.indexOf("movie") >= 0, o("catInput").value = (Array.isArray(n.categories) ? n.categories : []).join(", "), o("compChk").checked = ke(n.apply_to_companions, !0);
-      var i = e[1] && e[1].data || {};
-      o("hitCount").textContent = String(i.hit_count || 0), o("ruleEnabledCount").textContent = String(t.filter(function(l) {
+      i.text = a.text, i.savedText = a.text, i.modes = a.modes, o("codeArea").value = i.text, o("enabledChk").checked = ke(n.enabled, !1);
+      var r = Array.isArray(n.media_types) ? n.media_types : ["tv", "movie"];
+      o("mtTv").checked = r.indexOf("tv") >= 0, o("mtMovie").checked = r.indexOf("movie") >= 0, o("catInput").value = (Array.isArray(n.categories) ? n.categories : []).join(", "), o("compChk").checked = ke(n.apply_to_companions, !0);
+      var s = e[1] && e[1].data || {};
+      o("hitCount").textContent = String(s.hit_count || 0), o("ruleEnabledCount").textContent = String(t.filter(function(l) {
         return l.enabled !== !1;
       }).length), K(), Ee(!0, "已连接"), Q();
     }).catch(function(e) {
@@ -1168,16 +1168,16 @@ function Qe(f, b) {
     }
     var t = o("pvBtn");
     t.disabled = !0, Y("POST", N + "/preview", { rel_path: e, source_name: n, companions: [] }).then(function(a) {
-      var s = a && a.data || {}, i = o("pvResult");
-      i.classList.remove("hidden"), i.textContent = "";
+      var r = a && a.data || {}, s = o("pvResult");
+      s.classList.remove("hidden"), s.textContent = "";
       var l = document.createElement("div");
       l.className = "head";
       var c = document.createElement("span");
-      if (c.className = "badge " + (s.changed ? "ok" : "warn"), c.textContent = s.changed ? "命中，已改写" : "未命中，保持原样", l.appendChild(c), typeof s.applied == "number") {
+      if (c.className = "badge " + (r.changed ? "ok" : "warn"), c.textContent = r.changed ? "命中，已改写" : "未命中，保持原样", l.appendChild(c), typeof r.applied == "number") {
         var d = document.createElement("span");
-        d.className = "badge neutral", d.textContent = "生效 " + s.applied + " 条", l.appendChild(d);
+        d.className = "badge neutral", d.textContent = "生效 " + r.applied + " 条", l.appendChild(d);
       }
-      i.appendChild(l);
+      s.appendChild(l);
       var h = document.createElement("div");
       h.className = "io";
       var u = document.createElement("span");
@@ -1187,7 +1187,7 @@ function Qe(f, b) {
       var g = document.createElement("span");
       g.className = "lbl", g.textContent = "改写后";
       var v = document.createElement("span");
-      v.className = "val " + (s.changed ? "after" : "same"), v.textContent = s.rel_path || "(空)", h.appendChild(g), h.appendChild(v), i.appendChild(h), E();
+      v.className = "val " + (r.changed ? "after" : "same"), v.textContent = r.rel_path || "(空)", h.appendChild(g), h.appendChild(v), s.appendChild(h), E();
     }).catch(function(a) {
       J("预演失败：" + a.message, "err");
     }).finally(function() {
@@ -1195,37 +1195,37 @@ function Qe(f, b) {
     });
   }
   function We() {
-    _.area = o("codeArea"), _.area.addEventListener("input", function(t) {
-      r.text = t.currentTarget.value, K(), B(t.currentTarget);
-    }), _.area.addEventListener("scroll", function(t) {
-      r.scrollTop = t.currentTarget.scrollTop, r.scrollLeft = t.currentTarget.scrollLeft, Z();
-    }), _.area.addEventListener("keyup", function(t) {
-      B(t.currentTarget);
-    }), _.area.addEventListener("click", function(t) {
-      B(t.currentTarget);
-    }), _.area.addEventListener("select", function(t) {
-      B(t.currentTarget);
-    }), _.area.addEventListener("focus", function(t) {
-      B(t.currentTarget);
-    }), _.area.addEventListener("keydown", ze), document.addEventListener("selectionchange", function() {
-      var t = _.area;
-      !t || ge() !== t || (r.selStart = t.selectionStart || 0, r.selEnd = t.selectionEnd || r.selStart);
+    B.area = o("codeArea"), B.area.addEventListener("input", function(t) {
+      i.text = t.currentTarget.value, K(), _(t.currentTarget);
+    }), B.area.addEventListener("scroll", function(t) {
+      i.scrollTop = t.currentTarget.scrollTop, i.scrollLeft = t.currentTarget.scrollLeft, Z();
+    }), B.area.addEventListener("keyup", function(t) {
+      _(t.currentTarget);
+    }), B.area.addEventListener("click", function(t) {
+      _(t.currentTarget);
+    }), B.area.addEventListener("select", function(t) {
+      _(t.currentTarget);
+    }), B.area.addEventListener("focus", function(t) {
+      _(t.currentTarget);
+    }), B.area.addEventListener("keydown", ze), document.addEventListener("selectionchange", function() {
+      var t = B.area;
+      !t || ge() !== t || (i.selStart = t.selectionStart || 0, i.selEnd = t.selectionEnd || i.selStart);
     }), o("searchInput").addEventListener("input", function(t) {
-      r.query = t.target.value, r.matchCursor = 0, K();
+      i.query = t.target.value, i.matchCursor = 0, K();
     }), o("searchInput").addEventListener("keydown", function(t) {
-      t.key === "Enter" ? (t.preventDefault(), le(t.shiftKey ? -1 : 1)) : t.key === "Escape" && (r.query = "", t.target.value = "", K(), _.area.focus());
+      t.key === "Enter" ? (t.preventDefault(), le(t.shiftKey ? -1 : 1)) : t.key === "Escape" && (i.query = "", t.target.value = "", K(), B.area.focus());
     }), o("searchPrev").addEventListener("click", function() {
       le(-1);
     }), o("searchNext").addEventListener("click", function() {
       le(1);
     }), o("searchClear").addEventListener("click", function() {
-      r.query = "", o("searchInput").value = "", K();
+      i.query = "", o("searchInput").value = "", K();
     });
     function e(t, a) {
-      var s = o(t), i = s.classList.contains("hidden");
+      var r = o(t), s = r.classList.contains("hidden");
       f.querySelectorAll(".pop").forEach(function(l) {
         l.classList.add("hidden");
-      }), i && (a(), s.classList.remove("hidden"));
+      }), s && (a(), r.classList.remove("hidden"));
     }
     if (o("outlineBtn").addEventListener("click", function(t) {
       t.stopPropagation(), e("outlinePop", be);
@@ -1233,20 +1233,20 @@ function Qe(f, b) {
       t.stopPropagation(), e("insertPop", function() {
         var a = o("insertPop");
         a.textContent = "";
-        var s = document.createElement("div");
-        s.className = "pop-head", s.textContent = "在当前行插入标准语法", a.appendChild(s), [
+        var r = document.createElement("div");
+        r.className = "pop-head", r.textContent = "在当前行插入标准语法", a.appendChild(r), [
           { label: "替换规则", desc: "原始片段 => 替换片段（字面）", tpl: "原始片段 => 替换片段", ss: 0, se: 4 },
           { label: "正则规则", desc: "插入后把该行类型切成「正则」", tpl: "(?i)正则模式(.*) => 替换${1}", ss: 0, se: 4 },
           { label: "删除片段", desc: "右值留空，命中即从文件名中抹除", tpl: "要删除的片段 => ", ss: 0, se: 6 },
           { label: "分组标题", desc: "为替换表划分章节，支持目录快跳", tpl: "============= 分组名称 =============", ss: 15, se: 19 }
-        ].forEach(function(i) {
+        ].forEach(function(s) {
           var l = document.createElement("button");
           l.type = "button", l.className = "pop-item", l.style.flexDirection = "column", l.style.alignItems = "flex-start";
           var c = document.createElement("span");
-          c.className = "truncate", c.textContent = i.label;
+          c.className = "truncate", c.textContent = s.label;
           var d = document.createElement("span");
-          d.className = "desc", d.textContent = i.desc, l.appendChild(c), l.appendChild(d), l.addEventListener("click", function() {
-            o("insertPop").classList.add("hidden"), we(i.tpl, i.ss, i.se);
+          d.className = "desc", d.textContent = s.desc, l.appendChild(c), l.appendChild(d), l.addEventListener("click", function() {
+            o("insertPop").classList.add("hidden"), we(s.tpl, s.ss, s.se);
           }), a.appendChild(l);
         });
       });
@@ -1261,30 +1261,43 @@ function Qe(f, b) {
     }), o("previewList").addEventListener("click", function(t) {
       var a = t.target.closest("#previewMore");
       if (a) {
-        r.previewExpanded = !0, se(), E();
+        i.previewExpanded = !0, se(), E();
         return;
       }
-      var s = t.target.closest("[data-line]");
-      s && U(Number(s.dataset.line), { selectLine: !0 });
+      var r = t.target.closest("[data-line]");
+      r && U(Number(r.dataset.line), { selectLine: !0 });
     }), o("previewChips").addEventListener("click", function(t) {
       var a = t.target.closest("[data-filter]");
-      a && (r.previewFilter = a.dataset.filter, r.previewExpanded = !1, se(), E());
+      a && (i.previewFilter = a.dataset.filter, i.previewExpanded = !1, se(), E());
     }), o("outlinePop").addEventListener("click", function(t) {
       var a = t.target.closest("[data-line]");
       a && (o("outlinePop").classList.add("hidden"), U(Number(a.dataset.line), { selectLine: !1 }));
     }), o("gutterViewport").addEventListener("click", function(t) {
       var a = t.target.closest("[data-line]");
       a && U(Number(a.dataset.line), { selectLine: !0 });
-    }), je(), $e(), o("addBtn").addEventListener("click", function() {
-      for (var t = r.text.split(`
+    }), je(), $e(), (function() {
+      var t = {
+        addBtn: "新增规则",
+        saveBtn: "保存",
+        outlineBtn: "规则大纲",
+        insertBtn: "插入片段",
+        sandboxBtn: "预演替换",
+        diagBtn: "诊断"
+      };
+      Object.keys(t).forEach(function(a) {
+        var r = o(a);
+        r && !r.getAttribute("title") && r.setAttribute("title", t[a]);
+      });
+    })(), o("addBtn").addEventListener("click", function() {
+      for (var t = i.text.split(`
 `), a = t.length; a > 0 && !t[a - 1].trim(); ) a -= 1;
-      var s = t.slice(0, a).join(`
+      var r = t.slice(0, a).join(`
 `) + (a > 0 ? `
-` : "") + "新片段 => 替换片段", i = (r.modes || []).slice(0, a);
-      i.push("plain"), r.modes = i, W(s), r.view === "preview" && te("code"), requestAnimationFrame(function() {
-        var l = r.analysis.totalLines;
+` : "") + "新片段 => 替换片段", s = (i.modes || []).slice(0, a);
+      s.push("plain"), i.modes = s, W(r), i.view === "preview" && te("code"), requestAnimationFrame(function() {
+        var l = i.analysis.totalLines;
         U(l, { selectLine: !0 });
-        var c = o("codeArea"), d = ne(r.text, l);
+        var c = o("codeArea"), d = ne(i.text, l);
         c.setSelectionRange(d.start, d.start + 3);
       });
     }), o("saveBtn").addEventListener("click", ue), o("enabledChk").addEventListener("change", function() {
@@ -1313,7 +1326,7 @@ function Qe(f, b) {
       typeof X == "function" && X();
     } catch {
     }
-    typeof clearTimeout == "function" && clearTimeout(re);
+    typeof clearTimeout == "function" && clearTimeout(ie);
   };
 }
 function Xe(f) {
