@@ -373,7 +373,6 @@
       @media (max-width: 960px) {
         .wb-main.split { grid-template-columns: minmax(0, 1fr); }
         .search-box input { width: 110px; }
-        .workbench { height: auto; }
       }
 
 /* ---- 嵌入宿主页面时的适配：宿主卡片已提供外框，这里避免「卡片套卡片」并约束高度 ---- */
@@ -386,3 +385,110 @@
   border-bottom: 1px solid var(--border-hairline);
 }
 .nr-panel .workbench { height: clamp(520px, 76vh, 880px); }
+
+/* ═══════════════════════════════════════════════════════════════════
+   移动端 / 窄屏（≤820px）
+   桌面端控件密度刚好，手机上同样的排布会吃掉一半视口：
+   顶部条两行 + 工具栏两行 + 片段板三行 ≈ 280px，代码区只剩 250px。
+   策略是「文字退成图标、说明退成隐藏、高度按视口算」，不改行高
+   （LINE_HEIGHT=22 是 JS 常量，行高一动高亮层就和 textarea 错位）。
+   ═══════════════════════════════════════════════════════════════════ */
+@media (max-width: 820px) {
+  /* 顶部状态条：压成一行，左组可横向滑动 */
+  .nr-panel .topbar {
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 0 0 8px;
+    margin-bottom: 8px;
+  }
+  .nr-panel .topbar-group { flex-wrap: nowrap; gap: 5px; }
+  .nr-panel .topbar-group:first-child {
+    flex: 1 1 auto; min-width: 0;
+    overflow-x: auto; overflow-y: hidden;
+    scrollbar-width: none;
+  }
+  .nr-panel .topbar-group:first-child::-webkit-scrollbar { display: none; }
+  .nr-panel .topbar-group:last-child { flex: 0 0 auto; }
+
+  /* 状态胶囊只留数字：文字节点靠 font-size:0 吃掉，#stateText 单独还原 */
+  .nr-panel .status-chip { font-size: 0; height: 24px; padding: 0 8px; gap: 5px; }
+  .nr-panel .status-chip #stateText { font-size: 11px; }
+  .nr-panel .status-chip b { font-size: 11px; }
+
+  /* 开关只留滑块，去掉「启用改写」四个字 */
+  .nr-panel .topbar .switch { gap: 0; }
+  .nr-panel .topbar .switch > span:last-child { display: none; }
+  .nr-panel .switch .track { width: 32px; height: 18px; }
+  .nr-panel .switch .track::after { width: 14px; height: 14px; }
+  .nr-panel .switch input:checked + .track::after { transform: translateX(14px); }
+
+  /* 带文字的按钮 → 图标按钮；font-size:0 只吃文本节点，svg 尺寸另行还原 */
+  .nr-panel #addBtn,
+  .nr-panel #saveBtn,
+  .nr-panel #outlineBtn,
+  .nr-panel #insertBtn,
+  .nr-panel #sandboxBtn {
+    width: 32px; height: 30px; padding: 0; gap: 0; font-size: 0;
+  }
+  .nr-panel #addBtn svg, .nr-panel #saveBtn svg,
+  .nr-panel #outlineBtn svg, .nr-panel #insertBtn svg,
+  .nr-panel #sandboxBtn svg { width: 14px; height: 14px; }
+  .nr-panel #outlineCount { display: none; }
+  .nr-panel #diagBtn { font-size: 11px; }  /* 诊断文字要能读，不能图标化 */
+
+  /* 工具栏：搜索独占一行，图标与视图切换右对齐 */
+  .nr-panel .wb-toolbar { flex-wrap: wrap; gap: 6px; padding: 6px 8px; }
+  .nr-panel .wb-toolbar-group { flex-wrap: nowrap; gap: 5px; }
+  .nr-panel .wb-toolbar-group:first-child { flex: 1 1 100%; }
+  .nr-panel .wb-toolbar-group:last-child { flex: 1 1 auto; justify-content: flex-end; }
+  .nr-panel .search-box { flex: 1 1 auto; min-width: 0; }
+  .nr-panel .search-box input { width: 100%; }
+
+  /* 视图切换只留图标；窄屏没有「分栏」的意义，直接不显示该档 */
+  .nr-panel .segmented button { font-size: 0; gap: 0; padding: 0 9px; }
+  .nr-panel .segmented svg { width: 13px; height: 13px; }
+  .nr-panel .segmented button[data-view="split"] { display: none; }
+  .nr-panel .wb-main.split { grid-template-columns: minmax(0, 1fr); }
+  .nr-panel .wb-main.split .code-shell { border-right: 0; }
+  .nr-panel .wb-main.split #previewPane { display: none; }
+
+  /* 片段板：标题一行，分类横向滑动，说明文字收掉 */
+  .nr-panel .snippet-bar { padding: 5px 8px 6px; }
+  .nr-panel .snippet-head { gap: 6px; flex-wrap: wrap; }
+  .nr-panel .snippet-tip { display: none; }
+  .nr-panel .snippet-cats {
+    order: 3; flex: 1 1 100%; margin-left: 0;
+    flex-wrap: nowrap; overflow-x: auto; padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .nr-panel .snippet-cats::-webkit-scrollbar { display: none; }
+  .nr-panel .snippet-cats button { flex: 0 0 auto; }
+  .nr-panel .snippet-body { gap: 4px; margin-top: 5px; }
+  .nr-panel .snip { padding: 3px 7px; font-size: 11px; }
+
+  /* 代码区：把高度还给编辑器。dvh 已排除浏览器地址栏 */
+  .nr-panel .workbench {
+    height: calc(100vh - 248px);
+    height: clamp(340px, calc(100dvh - 248px), 780px);
+    min-height: 0;
+    border-radius: 8px;
+  }
+  .nr-panel .gutter { flex: 0 0 34px; width: 34px; }
+  .nr-panel .gutter-line { padding: 0 6px 0 2px; gap: 3px; }
+  .nr-panel .backdrop-inner, .nr-panel .code-area { padding: 10px 12px; }
+  .nr-panel .words-statusbar { padding: 4px 10px !important; }
+  .nr-panel #statusKeys { display: none; }  /* 手机没有 ⌘/⌥ 键 */
+
+  /* 预演条：两个输入框各占一行，按钮独占一行 */
+  .nr-panel .sandbox-form { flex-wrap: wrap; }
+  .nr-panel .sandbox-form .field { flex: 1 1 100%; }
+  .nr-panel .sandbox-form #pvBtn { flex: 1 1 100%; }
+}
+
+/* 更窄的机型（≤400px，iPhone SE 等）：再缩一档 */
+@media (max-width: 400px) {
+  .nr-panel .status-chip { padding: 0 6px; gap: 4px; }
+  /* 「启用 N」与旁边的开关重复，窄屏下让位给「规则 / 命中」 */
+  .nr-panel .topbar-group:first-child > .status-chip:nth-child(3) { display: none; }
+  .nr-panel .workbench { height: clamp(320px, calc(100dvh - 236px), 720px); }
+}

@@ -438,6 +438,13 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
         /* ------------------------------------------------------------------ *
          * 状态
          * ------------------------------------------------------------------ */
+        // 窄屏判定：手机上片段板默认折叠、「分栏」不参与（CSS ≤820px 已隐藏该档），
+        // 把有限的高度让给代码区。用 matchMedia 而不是 clientWidth，避免首帧未布局时误判。
+        var NARROW = false;
+        try {
+          NARROW = !!(window.matchMedia && window.matchMedia('(max-width: 820px)').matches);
+        } catch (_) {}
+
         var state = {
           text: '',
           savedText: '',
@@ -1149,7 +1156,7 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
           },
         ];
 
-        var SNIPPET_STATE = { group: 'rule', collapsed: false };
+        var SNIPPET_STATE = { group: 'rule', collapsed: NARROW };
 
         function renderSnippetCats() {
           var host = $('snippetCats');
@@ -1208,6 +1215,7 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
           renderSnippetBody();
           var toggle = $('snippetToggle');
           if (toggle) {
+            toggle.textContent = SNIPPET_STATE.collapsed ? '展开' : '收起';
             toggle.addEventListener('click', function () {
               SNIPPET_STATE.collapsed = !SNIPPET_STATE.collapsed;
               toggle.textContent = SNIPPET_STATE.collapsed ? '展开' : '收起';

@@ -1,0 +1,220 @@
+/**
+ * 面板 DOM 冒烟测试：在 jsdom + Shadow DOM 里真实跑一遍 dist/index.mjs 的 mount()，
+ * 验证模板注入、DOM 查询、首屏渲染与保存链路都不抛错。
+ */
+import { JSDOM } from 'jsdom'
+import { readFileSync, existsSync } from 'node:fs'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import path from 'node:path'
+
+const here = path.dirname(fileURLToPath(import.meta.url))
+const bundlePath = path.resolve(here, '../dist/index.mjs')
+if (!existsSync(bundlePath)) {
+  console.error('[FAIL] dist/index.mjs 不存在，请先构建')
+  process.exit(1)
+}
+
+const dom = new JSDOM(
+  '<!doctype html><html class="dark"><head></head><body><div id="host"></div></body></html>',
+  { url: 'http://localhost:3333/plugins', pretendToBeVisual: true },
+)
+
+const { window } = dom
+const { document } = window
+
+// jsdom 缺的能力：ResizeObserver / matchMedia / requestIdleCallback
+class RO {
+  constructor(cb) { this.cb = cb }
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+}
+window.ResizeObserver = RO
+window.matchMedia = window.matchMedia || (() => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }))
+
+globalThis.window = window
+globalThis.document = document
+try {
+  Object.defineProperty(globalThis, 'navigator', { value: window.navigator, configurable: true })
+} catch {
+  /* Node 22 的 navigator 可能是只读 accessor，面板不依赖它 */
+}
+globalThis.ResizeObserver = RO
+globalThis.HTMLElement = window.HTMLElement
+globalThis.Node = window.Node
+globalThis.Element = window.Element
+globalThis.requestAnimationFrame = window.requestAnimationFrame?.bind(window) ?? (cb => setTimeout(() => cb(Date.now()), 16))
+globalThis.cancelAnimationFrame = window.cancelAnimationFrame?.bind(window) ?? clearTimeout
+
+// 假宿主 API
+const configData = {
+  enabled: true,
+  media_types: ['tv', 'movie'],
+  categories: [],
+  apply_to_companions: true,
+  rules: [
+    { enabled: true, kind: 'plain', note: '替换', pattern: '1080p.ADE', replacement: '1080p.x265.ADE' },
+    { enabled: true, kind: 'plain', note: '替换', pattern: '朱音落语', replacement: '落语朱音' },
+    { enabled: false, kind: 'plain', note: '替换', pattern: '1080P', replacement: '' },
+    { enabled: true, kind: 'regex', note: '正则替换', pattern: '^(.*)\\.简繁内封(.*)$', replacement: '${1}.简繁日内封${2}' },
+  ],
+}
+const statsData = { enabled: true, apply_to_companion: true, hit_count: 42, rules_active: 3, rules_total: 4 }
+const calls = []
+
+function bodyFor(u) {
+  if (u.endsWith('/config')) return { success: true, data: configData }
+  if (u.endsWith('/stats')) return { success: true, data: statsData }
+  if (u.endsWith('/preview')) return { success: true, data: { rel_path: 'x.mkv', rewritten: 'y.mkv', hits: [] } }
+  return { success: true, data: {} }
+}
+
+// 宿主注入的 PluginMountContext（PLUGIN_SDK_SPEC.md §8.1）：
+// 真机上由 createPluginMountContext() 构造后作为 mount() 的第二个参数传入。
+const themeListeners = []
+const ctx = {
+  pluginId: 'NameRewrite',
+  trustLevel: 'official',
+  proxyBaseUrl: '/api/v1/plugin/proxy/NameRewrite',
+  portalRoot: null,
+  theme: 'dark',
+  onThemeChange(listener) {
+    themeListeners.push(listener)
+    return () => {
+      const i = themeListeners.indexOf(listener)
+      if (i >= 0) themeListeners.splice(i, 1)
+    }
+  },
+  fetch: async (path, init = {}) => {
+    const u = String(path)
+    calls.push({ via: 'ctx', method: init.method || 'GET', url: u, body: init.body })
+    const body = bodyFor(u)
+    return { ok: true, status: 200, text: async () => JSON.stringify(body) }
+  },
+  signUrl: async p => String(p) + '?sig=stub',
+  toast: { success() {}, error() {}, info() {}, warning() {} },
+  navigate() {},
+}
+
+// 兜底 fetch：若被调用说明没走 ctx.fetch（真机上会漏 Authorization → Not authenticated）
+window.fetch = async (url, opts = {}) => {
+  const u = String(url)
+  calls.push({ via: 'raw-fetch', method: opts.method || 'GET', url: u })
+  const body = bodyFor(u)
+  return { ok: true, status: 200, text: async () => JSON.stringify(body), json: async () => body }
+}
+globalThis.fetch = window.fetch
+
+const mod = await import(pathToFileURL(bundlePath).href)
+const failures = []
+const ok = (name, detail = '') => console.log(`  [ok] ${name}${detail ? ' — ' + detail : ''}`)
+const bad = (name, err) => { failures.push(name + ': ' + err); console.log(`  [FAIL] ${name}: ${err}`) }
+
+console.log('== 1. exports ==')
+if (typeof mod.mount !== 'function') bad('export mount', 'not a function')
+else ok('export mount')
+if (typeof mod.unmount !== 'function') bad('export unmount', 'not a function')
+else ok('export unmount')
+
+console.log('== 2. shadow mount ==')
+const host = document.getElementById('host')
+const shadow = host.attachShadow({ mode: 'open' })
+const rootEl = document.createElement('div')
+rootEl.className = 'mp-plugin-root'
+rootEl.dataset.theme = 'dark'
+shadow.appendChild(rootEl)
+
+let dispose
+try {
+  dispose = mod.mount(rootEl, ctx)
+  ok('mount() 返回回调', typeof dispose)
+} catch (err) {
+  bad('mount()', err && err.stack ? err.stack.split('\n')[0] : String(err))
+}
+
+console.log('== 3. 模板与样式产物 ==')
+const cssPath = path.resolve(here, '../dist/style.css')
+if (!existsSync(cssPath)) bad('esm_css 产物', 'dist/style.css 不存在')
+else ok('esm_css 产物', `style.css ${readFileSync(cssPath).length} B（由宿主按 manifest.ui.esm_css 注入）`)
+if (!rootEl.classList.contains('nr-panel')) bad('nr-panel class', 'missing')
+else ok('nr-panel class')
+
+const mustHaveIds = [
+  'codeArea', 'gutterViewport', 'backdropInner', 'stage', 'ruleCount', 'ruleEnabledCount',
+  'hitCount', 'dirtyTag', 'saveBtn', 'addBtn', 'searchInput', 'previewList', 'previewPane',
+  'snippetBody', 'snippetCats', 'toastBox', 'enabledChk', 'wbMain', 'statusStats',
+]
+const missing = mustHaveIds.filter(id => !rootEl.querySelector('#' + id))
+if (missing.length) bad('关键节点', missing.join(','))
+else ok('关键节点 19/19')
+
+const area = rootEl.querySelector('#codeArea')
+if (!area) bad('codeArea', 'null')
+else ok('codeArea 存在')
+
+console.log('== 4. 宿主 API 调用 ==')
+await new Promise(r => setTimeout(r, 200))
+const hitConfig = calls.some(c => c.url === '/config')
+if (!hitConfig) bad('GET /config', JSON.stringify(calls.slice(0, 4)))
+else ok('GET /config', calls.find(c => c.url === '/config').url)
+const hitStats = calls.some(c => c.url === '/stats')
+if (!hitStats) bad('GET /stats', 'not called')
+else ok('GET /stats')
+const viaSdk = calls.filter(c => c.via === 'sdk').length
+const viaRaw = calls.filter(c => c.via === 'raw-fetch').length
+const viaCtx = calls.filter(c => c.via === 'ctx').length
+ok('调用渠道', `ctx.fetch ${viaCtx} 次 / 裸 fetch ${viaRaw} 次`)
+if (viaRaw > 0) bad('凭证渠道', `${viaRaw} 次请求绕过 ctx.fetch，真机会漏 Bearer 头 → Not authenticated`)
+
+console.log('== 5. 首屏渲染结果 ==')
+if (!area.value) bad('codeArea 已载入规则', '空')
+else ok('codeArea 已载入规则', `${area.value.split('\n').length} 行 / ${area.value.length} 字符`)
+const ruleCount = rootEl.querySelector('#ruleCount')
+ok('ruleCount', ruleCount ? ruleCount.textContent : '(null)')
+const ruleEnabledCount = rootEl.querySelector('#ruleEnabledCount')
+ok('ruleEnabledCount', ruleEnabledCount ? ruleEnabledCount.textContent : '(null)')
+const hitCount = rootEl.querySelector('#hitCount')
+ok('hitCount', hitCount ? hitCount.textContent : '(null)')
+if (hitCount && hitCount.textContent.trim() !== '42') bad('hitCount 渲染', hitCount.textContent)
+const gutter = rootEl.querySelector('#gutterViewport')
+ok('行号槽子节点', gutter ? String(gutter.children.length) : '(null)')
+const backdrop = rootEl.querySelector('#backdropInner')
+ok('高亮层子节点', backdrop ? String(backdrop.children.length) : '(null)')
+if (backdrop && backdrop.children.length === 0) bad('语法着色', '高亮层为空')
+ok('着色片段样本', backdrop && backdrop.children.length ? backdrop.children[0].outerHTML.slice(0, 120) : '(none)')
+
+console.log('== 6. 交互：脏标 + 保存 ==')
+try {
+  area.value = area.value + '\n测试规则 => 已替换\n'
+  area.dispatchEvent(new window.Event('input', { bubbles: true }))
+  await new Promise(r => setTimeout(r, 40))
+  const dirty = rootEl.querySelector('#dirtyTag')
+  if (dirty && dirty.classList.contains('hidden')) bad('脏标', '未显示')
+  else ok('脏标已显示')
+
+  const saveBtn = rootEl.querySelector('#saveBtn')
+  saveBtn.click()
+  await new Promise(r => setTimeout(r, 80))
+  const posted = calls.filter(c => c.method === 'POST' && c.url === '/config')
+  if (posted.length === 0) bad('POST /config', '未发出保存请求')
+  else ok('POST /config 已发出')
+} catch (err) {
+  bad('交互链路', err && err.message ? err.message : String(err))
+}
+
+console.log('== 7. 卸载 ==')
+try {
+  if (typeof dispose === 'function') dispose()
+  if (rootEl.children.length !== 0) bad('dispose 清理', '仍有子节点')
+  else ok('dispose 清理干净')
+} catch (err) {
+  bad('dispose', err && err.message ? err.message : String(err))
+}
+
+console.log('')
+if (failures.length) {
+  console.log(`RESULT: FAIL (${failures.length})`)
+  failures.forEach(f => console.log('  - ' + f))
+  process.exit(1)
+}
+console.log('RESULT: PASS —— 面板在 Shadow DOM 内挂载、载入规则、渲染高亮、保存链路均正常')
