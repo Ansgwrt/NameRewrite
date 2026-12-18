@@ -1,0 +1,21 @@
+# 构建产物（dist/ 需要提交，见 README）
+/namerewrite
+/namerewrite.exe
+/release/
+*.tar.gz
+*.zip
+
+# 前端
+ui/node_modules/
+ui/.vite/
+node_modules/
+
+# 编辑器 / 系统
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
+
+# 本地验证残留
+/tmp/

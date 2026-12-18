@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>整理重命名改写器</title>
+    <!--
+      Plugin API v1 §8.2：community 级插件运行在 sandbox="allow-scripts allow-forms"
+      （无 allow-same-origin）的 iframe 中，能力调用一律经宿主提供的官方桥客户端。
+      引入 bridge.js 后会自动发送 ready、挂 ResizeObserver 上报高度、同步主题，
+      并暴露 window.mpPluginBridge（fetch / signUrl / toast / navigate / getTheme / onThemeChange）。
+    -->
+    <script src="/api/v1/plugin/bridge.js"></script>
+    <!-- 与 manifest.ui.esm_css 指向同一份构建产物；iframe 内没有宿主注入，这里显式引用 -->
+    <link rel="stylesheet" href="./dist/style.css" />
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        background: transparent;
+        color: var(--fg-primary, #e6e8ee);
+        font: 13px/1.55 system-ui, -apple-system, 'Segoe UI', sans-serif;
+      }
+      #nr-root {
+        min-width: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="nr-root"></div>
+    <script type="module">
+      import { mount } from './dist/index.mjs'
+
+      const root = document.getElementById('nr-root')
+      const bridge = window.mpPluginBridge || null
+
+      if (!bridge) {
+        // 宿主过旧、bridge.js 未注入：给出可诊断提示，而不是空白面板
+        root.innerHTML =
+          '<p style="padding:16px;color:#f87171">宿主未提供 /api/v1/plugin/bridge.js，社区模式面板无法加载。</p>'
+      } else {
+        bridge.onThemeChange(function (theme) {
+          document.documentElement.dataset.theme = theme
+        })
+        bridge
+          .getTheme()
+          .then(function (theme) {
+            document.documentElement.dataset.theme = theme
+          })
+          .catch(function () {})
+        // 与 official/verified 完全一致的挂载入口：mount(container, ctx)
+        mount(root, bridge)
+      }
+    </script>
+  </body>
+</html>

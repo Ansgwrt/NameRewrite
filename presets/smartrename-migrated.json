@@ -1,0 +1,445 @@
+{
+ "enabled": true,
+ "media_types": [
+  "tv",
+  "movie"
+ ],
+ "categories": [],
+ "apply_to_companions": true,
+ "rules": [
+  {
+   "enabled": true,
+   "kind": "regex",
+   "pattern": "^(.*?冰之城墙.*?)\\.简繁内封(\\.SweetSub&LoliHouse(?:\\.|$))",
+   "replacement": "${1}.简繁日内封${2}",
+   "note": "正则替换"
+  },
+  {
+   "enabled": true,
+   "kind": "regex",
+   "pattern": "^(.*?某暗部的少女共栖.*?)\\.简繁内封(\\.喵萌奶茶屋(?:\\.|$))",
+   "replacement": "${1}.简繁日内封${2}",
+   "note": "正则替换"
+  },
+  {
+   "enabled": true,
+   "kind": "regex",
+   "pattern": "(?i)(黑暗召唤师在地下恋爱中.*?)NEST",
+   "replacement": "${1}Nest@HIDIVE@ADWeb",
+   "note": "正则替换"
+  },
+  {
+   "enabled": true,
+   "kind": "regex",
+   "pattern": "^(.*?学生会也有洞！.*?)\\.简繁内封(\\.悠哈璃羽字幕社(?:\\.|$))",
+   "replacement": "${1}.简繁日内封${2}",
+   "note": "正则替换"
+  },
+  {
+   "enabled": true,
+   "kind": "regex",
+   "pattern": "^(.*?爱书的下克上：为了成为图书管理员不择手段！.*?)\\.简繁内封(\\.SweetSub&LoliHouse(?:\\.|$))",
+   "replacement": "${1}.简繁日内封${2}",
+   "note": "正则替换"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "2160p.HDR@DoVi.BiVerse@ADWeb",
+   "replacement": "2160p.HDR.DoVi.ATV@BiVerse@ADWeb",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "1080p.7³ACG",
+   "replacement": "1080p.x265.7³ACG",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "1080p.ADE",
+   "replacement": "1080p.x265.ADE",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "AnimeF@ADE",
+   "replacement": "Remux.2Audio.AnimeF@ADE",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "Remux@LIVE@ADE",
+   "replacement": "Remux.LIVE@ADE",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "1080P",
+   "replacement": "",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "1080p.星塔汉化组",
+   "replacement": "1080p.简日双语.星塔汉化组",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "1080p.冷番补完字幕组",
+   "replacement": "1080p.BDRip.x265.冷番补完字幕组",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "720p.冷番补完字幕组",
+   "replacement": "720p.BDRip.x265.冷番补完字幕组",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "1080p.MAX@Cr@ADWeb",
+   "replacement": "1080p.Cr@ADWeb",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "1080p.Yuuki",
+   "replacement": "1080p.简繁日内封.Yuuki",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "1080p.简繁内封.SAIO-Raws",
+   "replacement": "1080p.BDRip.x265.简繁内封.SAIO-Raws",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "1080p.简繁内封.绿茶字幕组",
+   "replacement": "1080p.简繁日内封.绿茶字幕组",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "1080p.简繁内封.smzase&LoliHouse",
+   "replacement": "1080p.简繁日内封.smzase&LoliHouse",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": ".掉打入添",
+   "replacement": "1080p.简繁内封.Bilibili@掉打入添",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "Nix-Raws@CatchPlay",
+   "replacement": "CatchPlay@Nix-Raws",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "1080p.简繁内封.Nix-Raws@Cr",
+   "replacement": "1080p.简繁内封.Cr@Nix-Raws",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "1080p.简繁日内封.亿次研同好会@云光字幕组",
+   "replacement": "1080p.简繁日内封.亿次研同好会&云光字幕组",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": ".简繁日内封.MingYSub",
+   "replacement": "1080p.简繁日内封.MingYSub",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "1080p.樱桃花字幕组",
+   "replacement": "1080p.简日双语.樱桃花字幕组",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "1080P.樱桃花字幕组",
+   "replacement": "1080p.简日双语.樱桃花字幕组",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "1080P.简体内嵌.追放字幕组",
+   "replacement": "1080p.简体内嵌.追放字幕组",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "简繁日内封&简体内嵌",
+   "replacement": "简繁日内封",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "简繁日内封@简体内嵌",
+   "replacement": "简繁日内封",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "简日双语&简体内嵌",
+   "replacement": "简日内封",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "简日双语@简体内嵌",
+   "replacement": "简日内封",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "繁体内嵌.DHR",
+   "replacement": "繁体内嵌.DHR动研字幕组",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "亿次研同好会@三明治摆烂组",
+   "replacement": "亿次研同好会&三明治摆烂组",
+   "note": "字幕组重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "regex",
+   "pattern": "借出去的魔力要用[分期还款]强制收回",
+   "replacement": "借出去的魔力要用【分期还款】强制收回",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "食贫道充电专享",
+   "replacement": "食贫道充电纪录片",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "朱音落语",
+   "replacement": "落语朱音",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "差点在迷宫深处被信任的伙伴杀掉，但靠着天赐技能“无限扭蛋”获得等级9999的伙伴，我要向前队友和世界展开复仇&“给他们好看！”",
+   "replacement": "无限扭蛋",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "转生贵族凭鉴定技能扭转人生",
+   "replacement": "转生贵族靠着鉴定技能一飞冲天",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "はたらく細胞BLACK",
+   "replacement": "工作细胞BLACK",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "骇客时空",
+   "replacement": "骇客时空：根源",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": ".hack／／SIGN",
+   "replacement": "骇客时空",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": ".hack／／Roots",
+   "replacement": "骇客时空：根源",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "重生之道",
+   "replacement": "东京复仇者",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "碧蓝航线 微速前进！",
+   "replacement": "碧蓝航线：微速前行！",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "月光／失落之室",
+   "replacement": "月光 失落之室",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "命运／外典",
+   "replacement": "命运 外典",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "命运/外典",
+   "replacement": "命运 外典",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "命运／冠位指定",
+   "replacement": "命运 冠位指定",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "命运/奇异赝品",
+   "replacement": "命运 奇异赝品",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "命运／奇异赝品",
+   "replacement": "命运 奇异赝品",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "命运／冠位嘉年华",
+   "replacement": "命运 冠位嘉年华",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "命运/冠位嘉年华",
+   "replacement": "命运 冠位嘉年华",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "命运／新章",
+   "replacement": "命运 新章",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "蘑菇魔女",
+   "replacement": "毒菇魔女",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "无职转生～到了异世界就拿出真本事～",
+   "replacement": "无职转生 ～到了异世界就拿出真本事～",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "正义使者 -我的英雄学院之非法英雄-",
+   "replacement": "正义使者 - 我的英雄学院之非法英雄",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "判处勇者刑：惩罚勇者9004队刑务记录",
+   "replacement": "判处勇者刑 刑罚勇者9004队服刑记录",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "歌声是千层派",
+   "replacement": "歌声是法式千层酥",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "正相反的你与我",
+   "replacement": "相反的你和我",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "明明只是暗杀者，我的面板数值却比勇者还要强",
+   "replacement": "身为暗杀者的我明显比勇者还强",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "姬骑士是蛮族的新娘",
+   "replacement": "女骑士成为蛮族新娘",
+   "note": "普通重命名"
+  },
+  {
+   "enabled": true,
+   "kind": "plain",
+   "pattern": "才女的侍从 在满是高岭之花的贵族学校暗中照顾（毫无生活自理能力的）学院第一大小姐",
+   "replacement": "才女的侍从",
+   "note": "普通重命名"
+  }
+ ]
+}

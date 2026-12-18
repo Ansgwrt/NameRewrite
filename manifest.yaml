@@ -1,0 +1,42 @@
+api_version: 1
+runtime: binary
+id: NameRewrite
+storage_namespace: NameRewrite
+name: 整理重命名改写器
+version: 1.1.0
+min_core_version: "1.0.0"
+description: 通过 transfer.rename 同步 Hook 在整理落盘前链式改写目标文件名（含伴生字幕）：逐条字面/正则替换、仅作用于文件名末段、带只读预演，承接旧 Python 版 SmartRename 的自定义替换表能力。
+author: Ansgwrt
+author_url: https://github.com/Ansgwrt
+icon: icon.png
+label: 整理,重命名,自动化
+order: 25
+auth_level: 1
+binary: namerewrite
+permissions:
+  - kv:read
+  - kv:write
+  - config:read
+  - config:write
+  - ui:esm
+hooks:
+  - transfer.rename
+http_proxy:
+  enabled: true
+  max_body_mb: 8
+  max_concurrency: 4
+resources:
+  max_memory_mb: 128
+sidebar_nav:
+  - nav_key: main
+    title: 重命名改写
+    icon: wand-2
+    section: organize
+    permission: manage
+    order: 25
+ui:
+  mode: hybrid
+  esm_entry: ui/dist/index.mjs
+  esm_css: ui/dist/style.css
+  iframe_entry: ui/index.html
+  mount_protocol: mount
