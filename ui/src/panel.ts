@@ -1210,6 +1210,99 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
           });
         }
 
+        // ── 面板高度可调 ─────────────────────────────────────────────
+        // 宿主把面板塞进内容区，桌面上固定 clamp(520px,76vh,880px) 常常不够：
+        // 规则一多就得来回滚整页，而「工具 → 自定义词表」的弹窗是定高 + 内部滚动。
+        // 这里给 workbench 底边挂一个把手，拖动改高度并记住；双击恢复自适应。
+        var WB_HEIGHT_KEY = 'nr.panel.height';
+
+        function setWorkbenchHeight(px) {
+          var wb = root.querySelector('.workbench');
+          if (!wb) return 0;
+          var h = Math.round(px);
+          var max = Math.round((window.innerHeight || 900) * 1.8);
+          h = Math.max(280, Math.min(h, Math.max(520, max)));
+          root.style.setProperty('--nr-wb-h', h + 'px');
+          return h;
+        }
+
+        function initWorkbenchResize() {
+          var wb = root.querySelector('.workbench');
+          if (!wb || !wb.parentNode) return;
+
+          var handle = root.querySelector('#wbResize');
+          if (!handle) {
+            handle = document.createElement('div');
+            handle.className = 'wb-resize';
+            handle.id = 'wbResize';
+            handle.setAttribute('role', 'separator');
+            handle.setAttribute('aria-label', '拖动调整词表高度，双击恢复自适应');
+            handle.title = '拖动调整高度，双击恢复自适应';
+            wb.parentNode.insertBefore(handle, wb.nextSibling);
+          }
+
+          // 恢复上次高度（community iframe 的 opaque origin 下 localStorage 会抛，
+          // 所以整段都包在 try 里，失败就退回 CSS 的自适应高度）
+          try {
+            var saved = parseInt(window.localStorage.getItem(WB_HEIGHT_KEY) || '0', 10);
+            if (saved > 0) setWorkbenchHeight(saved);
+          } catch (_) {}
+
+          var dragging = false;
+          var startY = 0;
+          var startH = 0;
+
+          handle.addEventListener('pointerdown', function (e) {
+            dragging = true;
+            startY = e.clientY;
+            startH = wb.getBoundingClientRect().height;
+            handle.classList.add('is-dragging');
+            try { handle.setPointerCapture(e.pointerId); } catch (_) {}
+            e.preventDefault();
+          });
+
+          handle.addEventListener('pointermove', function (e) {
+            if (!dragging) return;
+            setWorkbenchHeight(startH + (e.clientY - startY));
+            reportHeight();
+          });
+
+          function endDrag(e) {
+            if (!dragging) return;
+            dragging = false;
+            handle.classList.remove('is-dragging');
+            try { handle.releasePointerCapture(e.pointerId); } catch (_) {}
+            var applied = root.style.getPropertyValue('--nr-wb-h');
+            try {
+              if (applied) window.localStorage.setItem(WB_HEIGHT_KEY, String(parseInt(applied, 10)));
+            } catch (_) {}
+          }
+
+          handle.addEventListener('pointerup', endDrag);
+          handle.addEventListener('pointercancel', endDrag);
+
+          handle.addEventListener('dblclick', function () {
+            root.style.removeProperty('--nr-wb-h');
+            try { window.localStorage.removeItem(WB_HEIGHT_KEY); } catch (_) {}
+            reportHeight();
+          });
+
+          // 键盘可达：上下方向键微调，Home 恢复自适应
+          handle.setAttribute('tabindex', '0');
+          handle.addEventListener('keydown', function (e) {
+            var cur = Math.round(wb.getBoundingClientRect().height);
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+              setWorkbenchHeight(cur + (e.key === 'ArrowDown' ? 24 : -24));
+              reportHeight();
+              e.preventDefault();
+            } else if (e.key === 'Home') {
+              root.style.removeProperty('--nr-wb-h');
+              reportHeight();
+              e.preventDefault();
+            }
+          });
+        }
+
         function initSnippetBar() {
           renderSnippetCats();
           renderSnippetBody();
@@ -1716,6 +1809,9 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
 
           // 快捷片段板
           initSnippetBar();
+
+          // 词表高度可调（拖动 / 方向键微调 / 双击恢复）
+          initWorkbenchResize();
 
           // 顶部动作
           $('addBtn').addEventListener('click', function () {

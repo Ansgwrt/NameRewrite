@@ -148,6 +148,16 @@ const missing = mustHaveIds.filter(id => !rootEl.querySelector('#' + id))
 if (missing.length) bad('关键节点', missing.join(','))
 else ok('关键节点 19/19')
 
+// 高度拖拽把手：由 panel.ts 在 mount 时动态插到 .workbench 后面，不在模板里
+const resizeHandle = rootEl.querySelector('#wbResize')
+const workbench = rootEl.querySelector('.workbench')
+if (!resizeHandle) bad('高度把手', '#wbResize 未创建')
+else if (!workbench || resizeHandle.previousElementSibling !== workbench) {
+  bad('高度把手', '未挂在 .workbench 之后')
+} else {
+  ok('高度把手', `#wbResize 已挂在 .workbench 之后，可 keyboard 微调（tabindex=${resizeHandle.getAttribute('tabindex')}）`)
+}
+
 const area = rootEl.querySelector('#codeArea')
 if (!area) bad('codeArea', 'null')
 else ok('codeArea 存在')
