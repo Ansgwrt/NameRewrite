@@ -104,6 +104,8 @@ html, body {
   padding: 0;
   background: transparent;
   color: var(--fg-primary);
+  /* iframe 里任何一像素的横向溢出都会顶出宿主圆角卡片，这里直接兜死 */
+  overflow-x: hidden;
 }
 
 .nr-panel {
@@ -111,6 +113,8 @@ html, body {
   font: 13px/1.55 var(--font-ui);
   -webkit-font-smoothing: antialiased;
   min-width: 0;
+  max-width: 100%;
+  overflow-x: clip;
 }
       ::-webkit-scrollbar { width: 10px; height: 10px; }
       ::-webkit-scrollbar-track { background: transparent; }
@@ -483,7 +487,9 @@ html, body {
   border: 0;
   border-radius: 0;
   background: transparent;
-  padding: 0 0 10px;
+  /* 左右内边距必须与 wb-toolbar / snippet-bar / 状态栏一致（都是 10px），
+     否则顶部这一行的胶囊会比下面每一行都更靠边，看起来就是「溢出」 */
+  padding: 2px 10px 10px;
   margin-bottom: 10px;
   border-bottom: 1px solid var(--border-hairline);
 }
@@ -527,7 +533,7 @@ html, body {
   .nr-panel .topbar {
     flex-wrap: wrap;
     gap: 6px;
-    padding: 0 0 8px;
+    padding: 2px 10px 8px;
     margin-bottom: 8px;
   }
   .nr-panel .topbar-group { flex-wrap: wrap; gap: 5px; min-width: 0; }
