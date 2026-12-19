@@ -19,6 +19,7 @@ import os
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime
 
@@ -87,6 +88,48 @@ def iter_videos(root):
             yield p, st
 
 
+# 剧集文件里这些关键词出现时，没有集号是正常的（OVA/特番/剧场版），不要拦
+EPLESS_OK = ("ova", "oad", "sp", "ncop", "nced", "pv", "cm", "menu", "preview",
+             "剧场版", "劇場版", "特别篇", "特別篇", "总集篇", "總集篇", "movie")
+
+
+def precheck(path):
+    """用 /api/v1/transfer/name 预检集号。
+
+    宿主的识别层对 `[12_60]` 这类「季集_总集」写法会整体丢弃集号，但仍判定为可整理，
+    于是文件名会变成 `xxx S03 1080p.mkv` 静默入库（Emby 里等于缺集），事后极难发现。
+    这里在整理前拦一道：电视剧 + 集号为空 + 名字里没有 OVA/SP 之类豁免词 => 跳过并告警。
+
+    返回 (ok, note)：ok=False 表示应当跳过。
+    """
+    try:
+        req = urllib.request.Request(
+            API + "/api/v1/transfer/name?path=" + urllib.parse.quote(path),
+            headers={"X-API-KEY": TOKEN},
+        )
+        with urllib.request.urlopen(req, timeout=180) as r:
+            d = json.loads(r.read().decode())
+    except Exception as e:
+        return True, "预检请求失败，按原样继续: %s" % e
+
+    if not d.get("success"):
+        return True, ""
+    data = d.get("data") or {}
+    pa = data.get("parsed") or {}
+    mtype = (pa.get("type") or "").strip()
+    if mtype != "电视剧" and mtype != "tv":
+        return True, ""
+    if pa.get("begin_episode") is not None:
+        return True, ""
+
+    low = os.path.basename(path).lower()
+    for kw in EPLESS_OK:
+        if kw in low:
+            return True, ""
+    return False, ("集号未识别（parsed.begin_episode 为空），已拦下以免丢集入库。"
+                   "渲染名: %s" % (data.get("name") or "?"))
+
+
 def main():
     if not TOKEN:
         log("! 未设置 MP_TOKEN")
@@ -110,6 +153,14 @@ def main():
                 skipped += 1
                 continue
             try:
+                ok, note = precheck(path)
+                if not ok:
+                    log("! 跳过 %s : %s" % (os.path.basename(path), note))
+                    # 不写 state：修好识别或改名后还能被下一轮重新捡起
+                    skipped += 1
+                    continue
+                if note:
+                    log("· %s" % note)
                 preview = call("/api/v1/transfer/manual", {
                     "path": path, "src_storage": "local",
                     "target_storage": "", "dry_run": True})
