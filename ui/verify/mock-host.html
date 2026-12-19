@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>NameRewrite 面板 — 真浏览器本地预览</title>
+    <!--
+      本地渲染夹具：用一个假的 window.mpPluginBridge 顶替宿主桥，
+      然后走与 community iframe 完全相同的入口 mount(root, bridge)。
+      这样就能在真实浏览器排版下量宽度、看浮层是否顶出屏幕，
+      jsdom（dom-smoke.mjs）量不出几何，只能验行为。
+
+      用法：node verify/serve.mjs  → 打开 http://127.0.0.1:8099/verify/mock-host.html
+    -->
+    <link rel="stylesheet" href="../dist/style.css" />
+    <style>
+      html, body { margin: 0; padding: 0; background: #f3f4f7; }
+      /* 模拟宿主 CommunityIframeMount 的容器：圆角 + 边框 + 白底 + overflow:hidden */
+      .host-frame {
+        margin: 14px 32px 24px;
+        overflow: hidden;
+        border-radius: 12px;
+        border: 1px solid rgba(15, 23, 42, 0.095);
+        background: #fff;
+      }
+      #nr-root { display: block; }
+    </style>
+  </head>
+  <body>
+    <div class="host-frame"><div id="nr-root"></div></div>
+
+    <script type="module">
+      const RULES = [
+        { enabled: true, kind: 'regex', note: '正则替换', pattern: '^(.*?冰之城墙.*?)\\.简繁内封(\\.SweetSub&LoliHouse(?:\\.|$))', replacement: '${1}.简繁日内封${2}' },
+        { enabled: true, kind: 'plain', note: '', pattern: '1080p.ADE', replacement: '1080p.x265.ADE' },
+        { enabled: true, kind: 'plain', note: '', pattern: '朱音落语', replacement: '落语朱音' },
+        { enabled: false, kind: 'plain', note: '', pattern: '1080P', replacement: '' },
+        { enabled: true, kind: 'plain', note: '', pattern: '1162732343', replacement: 'Re Zero' },
+        { enabled: true, kind: 'regex', note: '正则替换', pattern: '(?i)\\[KTXP\\]\\[Toaru[ _]ITEM\\]', replacement: '某暗部的少女共栖' }
+      ]
+
+      const bodyFor = path => {
+        if (path === '/config') return { success: true, data: { enabled: true, media_types: ['tv', 'movie'], categories: [], apply_to_companions: true, rules: RULES } }
+        if (path === '/stats') return { success: true, data: { enabled: true, rules_total: 6, rules_active: 5, hit_count: 42, apply_to_companion: true } }
+        if (path === '/prefs') return { success: true, data: { prefs: {} } }
+        return { success: true, data: {} }
+      }
+
+      window.mpPluginBridge = {
+        pluginId: 'NameRewrite',
+        fetch: async (path, init = {}) => {
+          const body = bodyFor(String(path || '').split('?')[0])
+          return { ok: true, status: 200, text: async () => JSON.stringify(body), json: async () => body }
+        },
+        getTheme: async () => document.documentElement.dataset.theme || 'light',
+        onThemeChange: () => () => {},
+        reportHeight: () => {},
+        toast: { success() {}, error() {}, info() {}, warning() {} },
+        signUrl: async p => p,
+        navigate: () => {},
+      }
+
+      const { mount } = await import('../dist/index.mjs')
+      mount(document.getElementById('nr-root'), window.mpPluginBridge)
+
+      // ?pop=insert|outline 自动点开对应浮层，方便截图核对是否顶出屏幕
+      const pop = new URLSearchParams(location.search).get('pop')
+      if (pop) {
+        setTimeout(() => {
+          const id = pop === 'outline' ? 'outlineBtn' : 'insertBtn'
+          document.getElementById('nr-root').querySelector('#' + id)?.click()
+        }, 400)
+      }
+    </script>
+  </body>
+</html>

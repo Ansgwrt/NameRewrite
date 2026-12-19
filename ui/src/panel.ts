@@ -1812,6 +1812,33 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
           });
 
           // 目录 / 模板气泡
+          /**
+           * 气泡贴边纠正。
+           *
+           * .pop 是 position:absolute + left:0，从触发按钮左边向右展开；
+           * 窄屏下「插入模板」按钮贴着右侧，300px 宽的浮层会直接顶出屏幕
+           * （手机上看到的是被切掉一半的列表）。打开后量一次实际矩形，
+           * 超出右侧就改成右对齐，改成右对齐后若又顶出左侧就回落成左对齐
+           * 并把宽度收到可用宽度内。
+           */
+          function fitPop(pop) {
+            pop.style.left = '';
+            pop.style.right = '';
+            pop.style.maxWidth = '';
+            var bound = root.getBoundingClientRect();
+            var r = pop.getBoundingClientRect();
+            if (r.right > bound.right - 8) {
+              pop.style.left = 'auto';
+              pop.style.right = '0';
+              r = pop.getBoundingClientRect();
+            }
+            if (r.left < bound.left + 8) {
+              pop.style.left = '0';
+              pop.style.right = 'auto';
+              pop.style.maxWidth = Math.max(160, Math.floor(bound.width - 16)) + 'px';
+            }
+          }
+
           function togglePop(popId, build) {
             var pop = $(popId);
             var willOpen = pop.classList.contains('hidden');
@@ -1819,6 +1846,7 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
             if (willOpen) {
               build();
               pop.classList.remove('hidden');
+              fitPop(pop);
             }
           }
           $('outlineBtn').addEventListener('click', function (e) {

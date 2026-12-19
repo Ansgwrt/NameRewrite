@@ -20,4 +20,4 @@ Thumbs.db
 *.log
 
 # 本地验证残留
-/tmp/ui/verify/out/
+/ui/verify/out/
