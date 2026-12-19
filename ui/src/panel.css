@@ -1,9 +1,112 @@
-/* NameRewrite 面板样式 —— 仅在插件 Shadow DOM 内生效；配色变量继承宿主 NeoLex v2 Quiet Workbench Token */
+/* NameRewrite 面板样式
+   配色变量：宿主 NeoLex v2 Quiet Workbench Token。
+   official/verified 走 Shadow DOM 时，同名变量从宿主 :root 继承（值覆盖下面的内置默认）；
+   community 走 sandbox iframe 时是独立文档，CSS 自定义属性不跨文档继承，
+   因此这里内置一份完整的 light/dark 取值，保证两种挂载方式观感一致。
+   `:root` 选择器在 Shadow DOM 内不匹配任何元素，不会污染宿主。 */
+:root,
 .nr-panel {
-  --accent-border: color-mix(in srgb, var(--accent-text) 42%, transparent);
-  color: var(--fg-primary);
-  font: 13px/1.55 "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI",
+  color-scheme: light;
+  --font-ui: "Inter", "Noto Sans SC", -apple-system, BlinkMacSystemFont, "Segoe UI",
     "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: "SF Mono", "Cascadia Mono", "Cascadia Code", Menlo, Consolas, "Liberation Mono",
+    "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", ui-monospace, monospace;
+  --accent-primary: #6450C8;
+  --accent-soft: color-mix(in srgb, var(--accent-primary) 11%, transparent);
+  --accent-text: #5B47C2;
+  --accent-border: color-mix(in srgb, var(--accent-text) 42%, transparent);
+  --bg-surface: #ffffff;
+  --surface-recessed: rgba(15, 23, 42, 0.035);
+  --field-bg: #f6f7fb;
+  --border-hairline: rgba(15, 23, 42, 0.095);
+  --border-strong: rgba(15, 23, 42, 0.175);
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --fg-primary: #181A22;
+  --fg-secondary: #4B5162;
+  --fg-muted: #52596B;
+  --tile-bg: rgba(15, 23, 42, 0.035);
+  --tile-hover-bg: rgba(15, 23, 42, 0.068);
+  --tile-selected-bg: color-mix(in srgb, var(--accent-primary) 10%, transparent);
+  --tile-selected-border: color-mix(in srgb, var(--accent-primary) 36%, transparent);
+  --mp-tab-groove-bg: rgba(15, 23, 42, 0.055);
+  --mp-tab-active-bg: #ffffff;
+  --mp-tab-active-shadow: 0 1px 2px rgba(15, 23, 42, 0.09), 0 2px 6px -1px rgba(15, 23, 42, 0.05);
+  --overlay-shadow:
+    0 14px 32px -6px rgba(15, 23, 42, 0.14),
+    0 4px 12px -2px rgba(15, 23, 42, 0.07);
+  --scrollbar-thumb: rgba(15, 23, 42, 0.16);
+  --scrollbar-thumb-hover: rgba(15, 23, 42, 0.28);
+  --status-ok: #147437;
+  --status-ok-soft: rgba(20, 116, 55, 0.1);
+  --status-warn: #A14A08;
+  --status-warn-soft: rgba(161, 74, 8, 0.11);
+  --status-err: #C81E1E;
+  --status-err-soft: rgba(200, 30, 30, 0.1);
+  --tone-amber: #9A4A06;
+  --tone-amber-soft: rgba(154, 74, 6, 0.11);
+  --tone-cyan: #0E7490;
+  --tone-cyan-soft: rgba(14, 116, 144, 0.1);
+  --tone-emerald: #047857;
+  --tone-sky: #0369A1;
+  --tone-sky-soft: rgba(3, 105, 161, 0.1);
+  --tone-teal: #0F766E;
+  --tone-violet: #5B47C2;
+  --tone-violet-soft: rgba(91, 71, 194, 0.1);
+}
+:root[data-theme="dark"],
+.nr-panel[data-theme="dark"] {
+  color-scheme: dark;
+  --accent-primary: #6C5AE0;
+  --accent-soft: color-mix(in srgb, var(--accent-primary) 14%, transparent);
+  --accent-text: #A78BFA;
+  --bg-surface: #181a20;
+  --surface-recessed: #14161b;
+  --field-bg: #111318;
+  --border-hairline: rgba(255, 255, 255, 0.085);
+  --border-strong: rgba(255, 255, 255, 0.15);
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --fg-primary: #F4F4F6;
+  --fg-secondary: #B2B7C4;
+  --fg-muted: #969CAA;
+  --tile-bg: #1c1f26;
+  --tile-hover-bg: #232730;
+  --tile-selected-bg: color-mix(in srgb, var(--accent-primary) 13%, #181a20);
+  --tile-selected-border: color-mix(in srgb, var(--accent-primary) 42%, transparent);
+  --mp-tab-groove-bg: #14161b;
+  --mp-tab-active-bg: #242731;
+  --mp-tab-active-shadow: 0 1px 2px rgba(0, 0, 0, 0.26);
+  --overlay-shadow: 0 12px 28px -6px rgba(0, 0, 0, 0.48);
+  --scrollbar-thumb: rgba(255, 255, 255, 0.14);
+  --scrollbar-thumb-hover: rgba(255, 255, 255, 0.24);
+  --status-ok: #34D399;
+  --status-ok-soft: rgba(52, 211, 153, 0.14);
+  --status-warn: #F5B74F;
+  --status-warn-soft: rgba(245, 183, 79, 0.15);
+  --status-err: #F87171;
+  --status-err-soft: rgba(248, 113, 113, 0.14);
+  --tone-amber: #F5B74F;
+  --tone-amber-soft: rgba(245, 183, 79, 0.15);
+  --tone-cyan: #22D3EE;
+  --tone-cyan-soft: rgba(34, 211, 238, 0.14);
+  --tone-emerald: #34D399;
+  --tone-sky: #58B4FF;
+  --tone-sky-soft: rgba(56, 189, 248, 0.14);
+  --tone-teal: #2DD4BF;
+  --tone-violet: #A78BFA;
+  --tone-violet-soft: rgba(167, 139, 250, 0.14);
+}
+
+/* iframe 独立文档需要自己的底色；Shadow DOM 内不存在 html/body，规则自然失效 */
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--bg-surface);
+  color: var(--fg-primary);
+}
+
+.nr-panel {
+  color: var(--fg-primary);
+  font: 13px/1.55 var(--font-ui);
   -webkit-font-smoothing: antialiased;
   min-width: 0;
 }

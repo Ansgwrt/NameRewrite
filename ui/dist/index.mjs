@@ -206,6 +206,10 @@ function lt(h, b) {
       h.parentElement && (h.parentElement.dataset.theme = h.dataset.theme);
     } catch {
     }
+    try {
+      window.parent !== window && document.documentElement && (document.documentElement.dataset.theme = h.dataset.theme);
+    } catch {
+    }
   }
   function Be() {
     if (!b) return "dark";

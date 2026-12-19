@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN" data-theme="dark">
+<html lang="zh-CN">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -13,15 +13,9 @@
     <script src="/api/v1/plugin/bridge.js"></script>
     <!-- 与 manifest.ui.esm_css 指向同一份构建产物；iframe 内没有宿主注入，这里显式引用 -->
     <link rel="stylesheet" href="./dist/style.css" />
+    <!-- 底色与文字色由 style.css 的 html/body 规则负责；
+         这里不能再写 background/color，否则同优先级且位置更后，会盖掉主题变量。 -->
     <style>
-      html,
-      body {
-        margin: 0;
-        padding: 0;
-        background: transparent;
-        color: var(--fg-primary, #e6e8ee);
-        font: 13px/1.55 system-ui, -apple-system, 'Segoe UI', sans-serif;
-      }
       #nr-root {
         min-width: 0;
       }

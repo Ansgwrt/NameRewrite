@@ -36,6 +36,12 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
           try {
             if (root.parentElement) root.parentElement.dataset.theme = root.dataset.theme;
           } catch (_) { /* 忽略 */ }
+          // iframe（community）是独立文档，内置变量挂在 :root[data-theme] 上才能整页生效
+          try {
+            if (window.parent !== window && document.documentElement) {
+              document.documentElement.dataset.theme = root.dataset.theme;
+            }
+          } catch (_) { /* 跨源访问 parent 会抛，忽略 */ }
         }
 
         function readTheme() {
