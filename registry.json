@@ -7,7 +7,7 @@
     {
       "id": "NameRewrite",
       "name": "整理重命名改写器",
-      "version": "1.1.11",
+      "version": "1.1.12",
       "api_version": 1,
       "runtime": "binary",
       "description": "通过 transfer.rename 同步 Hook 在整理落盘前链式改写目标文件名（含伴生字幕）：逐条字面/正则替换、仅作用于文件名末段、支持 {{变量}}、@@ 条件与只读预演。",
@@ -29,19 +29,19 @@
       "requires": {},
       "artifacts": {
         "linux/amd64": {
-          "url": "https://github.com/Ansgwrt/NameRewrite/releases/download/v1.1.11/NameRewrite-1.1.11-linux-amd64.tar.gz",
-          "sha256": "842c47c69c3788a0a91d7c5ec8554f5ff3199a3810c3ddbdfb1960b27ee9c3c0",
-          "size": 3261968
+          "url": "https://github.com/Ansgwrt/NameRewrite/releases/download/v1.1.12/NameRewrite-1.1.12-linux-amd64.tar.gz",
+          "sha256": "73f4708d54070deb515af61dbb7d436cef4559d1abd0d0b828fb8c315126ca66",
+          "size": 3261977
         },
         "linux/arm64": {
-          "url": "https://github.com/Ansgwrt/NameRewrite/releases/download/v1.1.11/NameRewrite-1.1.11-linux-arm64.tar.gz",
-          "sha256": "bd1950c2d1a1d21d52e971aa2414fde8997c20944f5afe7357bd5be647dc4c21",
-          "size": 2933994
+          "url": "https://github.com/Ansgwrt/NameRewrite/releases/download/v1.1.12/NameRewrite-1.1.12-linux-arm64.tar.gz",
+          "sha256": "897ad710e440921b4320819f6bfbdb70659e4727396e87bdb21c31a64d71a8fc",
+          "size": 2932976
         },
         "darwin/arm64": {
-          "url": "https://github.com/Ansgwrt/NameRewrite/releases/download/v1.1.11/NameRewrite-1.1.11-darwin-arm64.tar.gz",
-          "sha256": "e4ff25b705b32c863f743e3e82b3ac9299e272c34adfa5995a278dccb03db055",
-          "size": 3045785
+          "url": "https://github.com/Ansgwrt/NameRewrite/releases/download/v1.1.12/NameRewrite-1.1.12-darwin-arm64.tar.gz",
+          "sha256": "52ab1e0c13f27cccda247fbd7b921f59aa77b705a0c1c627435f1a7df148cfaf",
+          "size": 3045796
         }
       }
     }
