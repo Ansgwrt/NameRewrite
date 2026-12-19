@@ -2,12 +2,12 @@
   "schema_version": 1,
   "name": "NameRewrite 插件源",
   "description": "整理重命名改写器（NameRewrite）官方插件源，提供 linux/amd64、linux/arm64、darwin/arm64 三种安装包。",
-  "updated_at": "2026-12-19T03:05:00Z",
+  "updated_at": "2026-12-19T03:12:00Z",
   "plugins": [
     {
       "id": "NameRewrite",
       "name": "整理重命名改写器",
-      "version": "1.1.9",
+      "version": "1.1.10",
       "api_version": 1,
       "runtime": "binary",
       "description": "通过 transfer.rename 同步 Hook 在整理落盘前链式改写目标文件名（含伴生字幕）：逐条字面/正则替换、仅作用于文件名末段、支持 {{变量}}、@@ 条件与只读预演。",
@@ -29,19 +29,19 @@
       "requires": {},
       "artifacts": {
         "linux/amd64": {
-          "url": "https://github.com/Ansgwrt/NameRewrite/releases/download/v1.1.9/NameRewrite-1.1.9-linux-amd64.tar.gz",
-          "sha256": "24ddac98148165b5243579f41f9e5fea3f5d8aa970114a327946b47af912f744",
-          "size": 3261975
+          "url": "https://github.com/Ansgwrt/NameRewrite/releases/download/v1.1.10/NameRewrite-1.1.10-linux-amd64.tar.gz",
+          "sha256": "a1a0e13743332ffca7f9d160d083a3cd39c91ce4bcd4dc40e0982de91a25a138",
+          "size": 3262006
         },
         "linux/arm64": {
-          "url": "https://github.com/Ansgwrt/NameRewrite/releases/download/v1.1.9/NameRewrite-1.1.9-linux-arm64.tar.gz",
-          "sha256": "4780fe59d915b1ba06e0675c257d0a3fb5f499a5703ec96df7189331a2243e7c",
-          "size": 2933147
+          "url": "https://github.com/Ansgwrt/NameRewrite/releases/download/v1.1.10/NameRewrite-1.1.10-linux-arm64.tar.gz",
+          "sha256": "6457195e9011588b33e71c974add92845acc8a1dda31de11f8e26dcec3445342",
+          "size": 2933058
         },
         "darwin/arm64": {
-          "url": "https://github.com/Ansgwrt/NameRewrite/releases/download/v1.1.9/NameRewrite-1.1.9-darwin-arm64.tar.gz",
-          "sha256": "ae12e286c18a9ccaa1e161dea2bf8d7bb7973b0db27c71478b88c50f7d87f692",
-          "size": 3045881
+          "url": "https://github.com/Ansgwrt/NameRewrite/releases/download/v1.1.10/NameRewrite-1.1.10-darwin-arm64.tar.gz",
+          "sha256": "9a12f7957fe001c110e955fd85c9e7e046d27f1281a6db49bcacb07807195b02",
+          "size": 3045895
         }
       }
     }
