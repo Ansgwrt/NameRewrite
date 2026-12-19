@@ -225,9 +225,33 @@ try {
     const after = snipBody.classList.contains('collapsed')
     if (before === after) bad('片段板折叠切换', '点击后状态未变')
     else ok('片段板折叠切换', `${before ? '折叠' : '展开'} → ${after ? '折叠' : '展开'}`)
-    const stored = window.localStorage.getItem('nr.panel.snippetsCollapsed')
-    if (stored !== (after ? '1' : '0')) bad('折叠状态落盘', String(stored))
+    const stored = window.localStorage.getItem('nr.panel.collapsed')
+    if (stored !== (after ? 'true' : 'false')) bad('折叠状态落盘', String(stored))
     else ok('折叠状态已落盘', stored)
+
+    // 片段分类与视图模式同样要记住
+    const cats = [...rootEl.querySelectorAll('#snippetCats button')]
+    const targetCat = cats.find(b => !b.classList.contains('active') && /宿主变量|捕获组/.test(b.textContent || ''))
+    if (targetCat) {
+      globalThis.__wantCatLabel = targetCat.textContent || ''
+      targetCat.click()
+      await new Promise(r => setTimeout(r, 20))
+      const storedGroup = window.localStorage.getItem('nr.panel.group')
+      if (!storedGroup || storedGroup === '""') bad('片段分类落盘', String(storedGroup))
+      else ok('片段分类已落盘', storedGroup)
+    } else {
+      bad('片段分类按钮', '未找到可切换的分组')
+    }
+
+    const previewBtn = rootEl.querySelector('.segmented button[data-view="preview"]')
+    if (!previewBtn) bad('视图按钮', '缺 data-view=preview')
+    else {
+      previewBtn.click()
+      await new Promise(r => setTimeout(r, 20))
+      const storedView = window.localStorage.getItem('nr.panel.view')
+      if (storedView !== '"preview"') bad('视图模式落盘', String(storedView))
+      else ok('视图模式已落盘', storedView)
+    }
   }
 } catch (err) {
   bad('折叠记忆', err && err.message ? err.message : String(err))
@@ -243,11 +267,24 @@ try {
   const dispose2 = mod.mount(rootEl, ctx)
   await new Promise(r => setTimeout(r, 60))
   const body2 = rootEl.querySelector('#snippetBody')
-  const want = window.localStorage.getItem('nr.panel.snippetsCollapsed') === '1'
+  const want = window.localStorage.getItem('nr.panel.collapsed') === 'true'
   if (!body2) bad('重挂载片段板', '缺失')
   else if (body2.classList.contains('collapsed') !== want) {
     bad('折叠状态记忆', `重挂载后 collapsed=${body2.classList.contains('collapsed')}，期望 ${want}`)
   } else ok('折叠状态记忆', `重挂载后保持${want ? '折叠' : '展开'}`)
+
+  const activeCat = rootEl.querySelector('#snippetCats button.active')
+  if (!activeCat) bad('片段分类记忆', '无 active 分组')
+  else if (globalThis.__wantCatLabel && activeCat.textContent !== globalThis.__wantCatLabel) {
+    bad('片段分类记忆', `重挂载后 active=${activeCat.textContent}，期望 ${globalThis.__wantCatLabel}`)
+  } else ok('片段分类记忆', activeCat.textContent)
+
+  const wantView = JSON.parse(window.localStorage.getItem('nr.panel.view') || '"code"')
+  const activeView = rootEl.querySelector('.segmented button.active')
+  if (!activeView) bad('视图模式记忆', '无 active 视图')
+  else if (activeView.dataset.view !== wantView) {
+    bad('视图模式记忆', `重挂载后 ${activeView.dataset.view}，期望 ${wantView}`)
+  } else ok('视图模式记忆', activeView.dataset.view)
   if (typeof dispose2 === 'function') dispose2()
 } catch (err) {
   bad('卸载/重挂载', err && err.message ? err.message : String(err))

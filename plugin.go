@@ -40,7 +40,7 @@ func (p *NameRewritePlugin) Manifest() pluginsdk.Manifest {
 		ID:               PluginID,
 		StorageNamespace: PluginID,
 		Name:             "整理重命名改写器",
-		Version:          "1.1.7",
+		Version:          "1.1.8",
 		MinCoreVersion:   "1.0.0",
 		Description:      "通过 transfer.rename 同步 Hook 在整理落盘前链式改写目标文件名（含伴生字幕）：逐条字面/正则替换、仅作用于文件名末段、带只读预演，承接旧 Python 版 SmartRename 的自定义替换表能力。",
 		Author:           "Ansgwrt",
@@ -188,9 +188,48 @@ func (p *NameRewritePlugin) HandleAction(ctx context.Context, req *pluginsdk.Act
 		return p.handlePreview(req)
 	case "stats":
 		return p.handleStats()
+	case "prefs":
+		return p.handlePrefs(ctx, req)
 	default:
 		return pluginsdk.JSON(404, pluginsdk.APIResponse{Success: false, Message: "未知动作: " + req.Action})
 	}
+}
+
+// handlePrefs 读写面板的界面偏好（快捷片段折叠/分组、视图模式）。
+//
+// community 级面板跑在 sandbox="allow-scripts allow-forms" 的 iframe 里，没有
+// allow-same-origin ⇒ 是 opaque origin，window.localStorage 直接抛 SecurityError。
+// official/verified 走 Shadow DOM 时有同源 localStorage，面板会优先用它（同步、零延迟），
+// 这里只是那条路走不通时的持久化兜底。
+func (p *NameRewritePlugin) handlePrefs(ctx context.Context, req *pluginsdk.ActionRequest) *pluginsdk.ActionResponse {
+	const prefsKey = "ui_prefs"
+	if p.host == nil {
+		return pluginsdk.JSON(503, pluginsdk.APIResponse{Success: false, Message: "宿主未就绪，界面偏好暂不可用"})
+	}
+
+	if req.Method == "POST" || req.Method == "PUT" {
+		var body struct {
+			Prefs map[string]any `json:"prefs"`
+		}
+		if err := req.DecodeJSON(&body); err != nil {
+			return pluginsdk.JSON(400, pluginsdk.APIResponse{Success: false, Message: "偏好格式错误: " + err.Error()})
+		}
+		if body.Prefs == nil {
+			body.Prefs = map[string]any{}
+		}
+		if err := p.host.KVSet(ctx, prefsKey, body.Prefs); err != nil {
+			return pluginsdk.JSON(500, pluginsdk.APIResponse{Success: false, Message: "偏好保存失败: " + err.Error()})
+		}
+		return pluginsdk.OK(map[string]any{"prefs": body.Prefs})
+	}
+
+	stored := map[string]any{}
+	if p.host != nil {
+		if found, err := p.host.KVGet(ctx, prefsKey, &stored); err != nil || !found || stored == nil {
+			stored = map[string]any{}
+		}
+	}
+	return pluginsdk.OK(map[string]any{"prefs": stored})
 }
 
 func (p *NameRewritePlugin) handleConfig(ctx context.Context, req *pluginsdk.ActionRequest) *pluginsdk.ActionResponse {
@@ -324,7 +363,7 @@ func (p *NameRewritePlugin) ServeProxyHTTP(w http.ResponseWriter, r *http.Reques
 		writeProxyJSON(w, http.StatusOK, pluginsdk.APIResponse{
 			Success: true,
 			Message: "NameRewrite proxy 就绪",
-			Data:    map[string]any{"actions": []string{"/config", "/preview", "/stats"}},
+			Data:    map[string]any{"actions": []string{"/config", "/preview", "/stats", "/prefs"}},
 		})
 		return
 	}

@@ -951,7 +951,9 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
          * 视图与光标
          * ------------------------------------------------------------------ */
         function setView(view) {
+          if (['code', 'split', 'preview', 'scope'].indexOf(view) < 0) view = 'code';
           state.view = view;
+          savePref('view', view);
           Array.prototype.forEach.call(root.querySelectorAll('.segmented button'), function (b) {
             b.classList.toggle('active', b.dataset.view === view);
           });
@@ -1156,28 +1158,96 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
           },
         ];
 
-        // 快捷片段的展开状态要记住：每次重新打开都自动展开，会把代码区挤掉一大块。
-        // 首次访问（没有存过）才回落到窄屏默认值，之后一律以用户上一次的操作为准。
-        var SNIPPET_COLLAPSE_KEY = 'nr.panel.snippetsCollapsed';
+        /* ------------------------------------------------------------------ *
+         * 界面偏好：快捷片段折叠 / 片段分类 / 视图模式
+         * ------------------------------------------------------------------ *
+         * official、verified 走 Shadow DOM（同源），localStorage 同步读写，零延迟。
+         * community 面板跑在 sandbox="allow-scripts allow-forms" 的 iframe 里（无
+         * allow-same-origin ⇒ opaque origin），window.localStorage 直接抛
+         * SecurityError，所以退到插件自己的 /prefs（宿主 KV）异步持久化。
+         */
+        var PREF_PREFIX = 'nr.panel.';
+        var prefsCache = {};
+        var prefsSyncTimer = null;
+        var prefsSyncing = false;
+        // 启动期（读偏好 → 首次 setView）不允许回写，否则会把远端/上一次的值覆盖成默认值
+        var prefsBooting = true;
 
-        function readBoolPref(key, fallback) {
+        function readPref(key, fallback) {
           try {
-            var raw = window.localStorage.getItem(key);
-            if (raw === '1' || raw === 'true') return true;
-            if (raw === '0' || raw === 'false') return false;
+            var raw = window.localStorage.getItem(PREF_PREFIX + key);
+            if (raw !== null && raw !== '') return JSON.parse(raw);
           } catch (_) {}
+          if (Object.prototype.hasOwnProperty.call(prefsCache, key)) return prefsCache[key];
           return fallback;
         }
 
-        function writeBoolPref(key, val) {
+        function savePref(key, val) {
+          prefsCache[key] = val;
+          if (prefsSyncing || prefsBooting) return;
           try {
-            window.localStorage.setItem(key, val ? '1' : '0');
+            window.localStorage.setItem(PREF_PREFIX + key, JSON.stringify(val));
           } catch (_) {}
+          if (prefsSyncTimer) clearTimeout(prefsSyncTimer);
+          prefsSyncTimer = setTimeout(function () {
+            prefsSyncTimer = null;
+            api('POST', '/prefs', { prefs: prefsCache }).catch(function () {});
+          }, 400);
+        }
+
+        function hasLocalStorage() {
+          try {
+            window.localStorage.setItem(PREF_PREFIX + '__probe', '1');
+            window.localStorage.removeItem(PREF_PREFIX + '__probe');
+            return true;
+          } catch (_) {
+            return false;
+          }
+        }
+
+        // community/iframe：localStorage 不可用时，把上次的偏好转成后续动作回放一遍
+        function initPrefs() {
+          if (hasLocalStorage()) {
+            prefsBooting = false;
+            return;
+          }
+          api('GET', '/prefs')
+            .then(function (res) {
+              var p = (res && res.data && res.data.prefs) || null;
+              if (!p || typeof p !== 'object') return;
+              prefsSyncing = true;
+              try {
+                if (typeof p.collapsed === 'boolean' && p.collapsed !== SNIPPET_STATE.collapsed) {
+                  SNIPPET_STATE.collapsed = p.collapsed;
+                  var t = $('snippetToggle');
+                  if (t) t.textContent = p.collapsed ? '展开' : '收起';
+                  renderSnippetBody();
+                }
+                if (typeof p.group === 'string' && p.group !== SNIPPET_STATE.group) {
+                  var known = false;
+                  SNIPPET_GROUPS.forEach(function (g) {
+                    if (g.id === p.group) known = true;
+                  });
+                  if (known) {
+                    SNIPPET_STATE.group = p.group;
+                    renderSnippetCats();
+                    renderSnippetBody();
+                  }
+                }
+                if (typeof p.view === 'string' && p.view !== state.view) setView(p.view);
+              } finally {
+                prefsSyncing = false;
+                prefsBooting = false;
+              }
+            })
+            .catch(function () {
+              prefsBooting = false;
+            });
         }
 
         var SNIPPET_STATE = {
-          group: 'rule',
-          collapsed: readBoolPref(SNIPPET_COLLAPSE_KEY, NARROW),
+          group: readPref('group', 'rule'),
+          collapsed: readPref('collapsed', NARROW),
         };
 
         function renderSnippetCats() {
@@ -1192,6 +1262,7 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
             b.addEventListener('click', function (e) {
               e.stopPropagation();
               SNIPPET_STATE.group = g.id;
+              savePref('group', g.id);
               renderSnippetCats();
               renderSnippetBody();
             });
@@ -1334,7 +1405,7 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
             toggle.addEventListener('click', function () {
               SNIPPET_STATE.collapsed = !SNIPPET_STATE.collapsed;
               toggle.textContent = SNIPPET_STATE.collapsed ? '展开' : '收起';
-              writeBoolPref(SNIPPET_COLLAPSE_KEY, SNIPPET_STATE.collapsed);
+              savePref('collapsed', SNIPPET_STATE.collapsed);
               renderSnippetBody();
               reportHeight();
             });
@@ -1920,7 +1991,8 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
          * 启动
          * ------------------------------------------------------------------ */
         bind();
-        setView('code');
+        setView(readPref('view', 'code'));
+        initPrefs();
         // iframe 模式下 /api/v1/plugin/bridge.js 已自动发送 ready 并挂 ResizeObserver，
         // 这里只补一次高度上报，消除首帧加载遮罩。
         reportHeight();
