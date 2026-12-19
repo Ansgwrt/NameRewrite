@@ -212,13 +212,45 @@ try {
   bad('交互链路', err && err.message ? err.message : String(err))
 }
 
-console.log('== 7. 卸载 ==')
+console.log('== 7. 快捷片段折叠记忆 ==')
+try {
+  const toggleBtn = rootEl.querySelector('#snippetToggle')
+  const snipBody = rootEl.querySelector('#snippetBody')
+  if (!toggleBtn || !snipBody) {
+    bad('片段板节点', '缺 snippetToggle / snippetBody')
+  } else {
+    const before = snipBody.classList.contains('collapsed')
+    toggleBtn.click()
+    await new Promise(r => setTimeout(r, 20))
+    const after = snipBody.classList.contains('collapsed')
+    if (before === after) bad('片段板折叠切换', '点击后状态未变')
+    else ok('片段板折叠切换', `${before ? '折叠' : '展开'} → ${after ? '折叠' : '展开'}`)
+    const stored = window.localStorage.getItem('nr.panel.snippetsCollapsed')
+    if (stored !== (after ? '1' : '0')) bad('折叠状态落盘', String(stored))
+    else ok('折叠状态已落盘', stored)
+  }
+} catch (err) {
+  bad('折叠记忆', err && err.message ? err.message : String(err))
+}
+
+console.log('== 8. 卸载与重挂载（记忆生效） ==')
 try {
   if (typeof dispose === 'function') dispose()
   if (rootEl.children.length !== 0) bad('dispose 清理', '仍有子节点')
   else ok('dispose 清理干净')
+
+  // 重新挂载到同一容器，模拟「关掉面板再打开」：折叠状态必须保持用户上一次的选择
+  const dispose2 = mod.mount(rootEl, ctx)
+  await new Promise(r => setTimeout(r, 60))
+  const body2 = rootEl.querySelector('#snippetBody')
+  const want = window.localStorage.getItem('nr.panel.snippetsCollapsed') === '1'
+  if (!body2) bad('重挂载片段板', '缺失')
+  else if (body2.classList.contains('collapsed') !== want) {
+    bad('折叠状态记忆', `重挂载后 collapsed=${body2.classList.contains('collapsed')}，期望 ${want}`)
+  } else ok('折叠状态记忆', `重挂载后保持${want ? '折叠' : '展开'}`)
+  if (typeof dispose2 === 'function') dispose2()
 } catch (err) {
-  bad('dispose', err && err.message ? err.message : String(err))
+  bad('卸载/重挂载', err && err.message ? err.message : String(err))
 }
 
 console.log('')

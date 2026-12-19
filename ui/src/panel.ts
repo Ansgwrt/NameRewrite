@@ -1156,7 +1156,29 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
           },
         ];
 
-        var SNIPPET_STATE = { group: 'rule', collapsed: NARROW };
+        // 快捷片段的展开状态要记住：每次重新打开都自动展开，会把代码区挤掉一大块。
+        // 首次访问（没有存过）才回落到窄屏默认值，之后一律以用户上一次的操作为准。
+        var SNIPPET_COLLAPSE_KEY = 'nr.panel.snippetsCollapsed';
+
+        function readBoolPref(key, fallback) {
+          try {
+            var raw = window.localStorage.getItem(key);
+            if (raw === '1' || raw === 'true') return true;
+            if (raw === '0' || raw === 'false') return false;
+          } catch (_) {}
+          return fallback;
+        }
+
+        function writeBoolPref(key, val) {
+          try {
+            window.localStorage.setItem(key, val ? '1' : '0');
+          } catch (_) {}
+        }
+
+        var SNIPPET_STATE = {
+          group: 'rule',
+          collapsed: readBoolPref(SNIPPET_COLLAPSE_KEY, NARROW),
+        };
 
         function renderSnippetCats() {
           var host = $('snippetCats');
@@ -1312,6 +1334,7 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
             toggle.addEventListener('click', function () {
               SNIPPET_STATE.collapsed = !SNIPPET_STATE.collapsed;
               toggle.textContent = SNIPPET_STATE.collapsed ? '展开' : '收起';
+              writeBoolPref(SNIPPET_COLLAPSE_KEY, SNIPPET_STATE.collapsed);
               renderSnippetBody();
               reportHeight();
             });
