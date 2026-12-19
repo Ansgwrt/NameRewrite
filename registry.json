@@ -2,12 +2,12 @@
   "schema_version": 1,
   "name": "NameRewrite 插件源",
   "description": "整理重命名改写器（NameRewrite）官方插件源，提供 linux/amd64、linux/arm64、darwin/arm64 三种安装包。",
-  "updated_at": "2026-12-19T02:35:00Z",
+  "updated_at": "2026-12-19T02:52:00Z",
   "plugins": [
     {
       "id": "NameRewrite",
       "name": "整理重命名改写器",
-      "version": "1.1.7",
+      "version": "1.1.8",
       "api_version": 1,
       "runtime": "binary",
       "description": "通过 transfer.rename 同步 Hook 在整理落盘前链式改写目标文件名（含伴生字幕）：逐条字面/正则替换、仅作用于文件名末段、支持 {{变量}}、@@ 条件与只读预演。",
@@ -29,19 +29,19 @@
       "requires": {},
       "artifacts": {
         "linux/amd64": {
-          "url": "https://github.com/Ansgwrt/NameRewrite/releases/download/v1.1.7/NameRewrite-1.1.7-linux-amd64.tar.gz",
-          "sha256": "a2fbb1ea720947ec614d7476408982fed4919bc3ffb06566454a19895935bf97",
-          "size": 3259033
+          "url": "https://github.com/Ansgwrt/NameRewrite/releases/download/v1.1.8/NameRewrite-1.1.8-linux-amd64.tar.gz",
+          "sha256": "ca2b26a68d574c1642f33afa86ff7e2a4c899cc82f79b0b5c29156e417a1662e",
+          "size": 3261002
         },
         "linux/arm64": {
-          "url": "https://github.com/Ansgwrt/NameRewrite/releases/download/v1.1.7/NameRewrite-1.1.7-linux-arm64.tar.gz",
-          "sha256": "ee3fc513ce920e0ff8b9888f50787fdfaf2ca15c1046ad923635e023dd6eb7db",
-          "size": 2930545
+          "url": "https://github.com/Ansgwrt/NameRewrite/releases/download/v1.1.8/NameRewrite-1.1.8-linux-arm64.tar.gz",
+          "sha256": "4e5912b578a79b10ddd5d748187e9a30efa239909a9e78647c661b13b56d4ea2",
+          "size": 2932540
         },
         "darwin/arm64": {
-          "url": "https://github.com/Ansgwrt/NameRewrite/releases/download/v1.1.7/NameRewrite-1.1.7-darwin-arm64.tar.gz",
-          "sha256": "0bec61858ba786aac4f497112ea9270db631411864579ff0a651cdea909d13c1",
-          "size": 3041576
+          "url": "https://github.com/Ansgwrt/NameRewrite/releases/download/v1.1.8/NameRewrite-1.1.8-darwin-arm64.tar.gz",
+          "sha256": "3ddfd5192157f36b1f6cff4c2c28ec2a657600495bddf2b5f53796e5d90caf65",
+          "size": 3043351
         }
       }
     }
