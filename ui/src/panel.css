@@ -96,11 +96,13 @@
   --tone-violet-soft: rgba(167, 139, 250, 0.14);
 }
 
-/* iframe 独立文档需要自己的底色；Shadow DOM 内不存在 html/body，规则自然失效 */
+/* iframe 独立文档：只设文字色，底色保持透明 —— 宿主容器的圆角与底色才能透出来，
+   否则会铺出一块直角白底，看起来像「框溢出」。
+   Shadow DOM 内不存在 html/body，规则自然失效。 */
 html, body {
   margin: 0;
   padding: 0;
-  background: var(--bg-surface);
+  background: transparent;
   color: var(--fg-primary);
 }
 
