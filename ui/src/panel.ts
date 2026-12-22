@@ -32,32 +32,35 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
         var ACTION_BASE = '/api/v1/plugin/proxy/' + encodeURIComponent(PLUGIN_ID);
 
         function applyTheme(theme) {
-          root.dataset.theme = theme === 'light' ? 'light' : 'dark';
+          // 未知值（undefined / 空 / bridge 尚未握手）一律不动，
+          // 否则会在宿主明确是浅色时强行写成 dark，反过来又把暗色覆盖成浅色。
+          if (theme !== 'light' && theme !== 'dark') return;
+          root.dataset.theme = theme;
           try {
-            if (root.parentElement) root.parentElement.dataset.theme = root.dataset.theme;
+            if (root.parentElement) root.parentElement.dataset.theme = theme;
           } catch (_) { /* 忽略 */ }
           // iframe（community）是独立文档，内置变量挂在 :root[data-theme] 上才能整页生效
           try {
             if (window.parent !== window && document.documentElement) {
-              document.documentElement.dataset.theme = root.dataset.theme;
+              document.documentElement.dataset.theme = theme;
             }
           } catch (_) { /* 跨源访问 parent 会抛，忽略 */ }
         }
 
         function readTheme() {
-          if (!ctx) return 'dark';
+          if (!ctx) return null;
           if (ctx.theme === 'light' || ctx.theme === 'dark') return ctx.theme;
           if (typeof ctx.getTheme === 'function') {
             try {
               var t = ctx.getTheme();
               if (t && typeof t.then === 'function') {
                 t.then(applyTheme).catch(function () { /* 忽略 */ });
-                return 'dark';
+                return null;
               }
               return t;
             } catch (_) { /* 忽略 */ }
           }
-          return 'dark';
+          return null;
         }
 
         applyTheme(readTheme());

@@ -24,6 +24,9 @@
         background: #fff;
       }
       #nr-root { display: block; }
+      /* 暗色：模拟宿主页面与卡片底色 */
+      html[data-theme="dark"], html[data-theme="dark"] body { background: #0f1115; }
+      html[data-theme="dark"] .host-frame { background: #181a20; border-color: rgba(255, 255, 255, 0.085); }
     </style>
   </head>
   <body>
@@ -46,13 +49,46 @@
         return { success: true, data: {} }
       }
 
+      // ?theme=dark 时连同宿主 tokens 一起内联注入 documentElement，
+      // 复现宿主 bridge 的 applyTokens()（内联样式优先级高于 style.css 的 :root 兜底）。
+      const HOST_TOKENS = {
+        dark: {
+          '--fg-primary': '#F4F4F6',
+          '--fg-secondary': '#B2B7C4',
+          '--fg-muted': '#969CAA',
+          '--bg-surface': '#181a20',
+          '--surface-recessed': '#14161b',
+          '--field-bg': '#111318',
+          '--border-hairline': 'rgba(255,255,255,0.085)',
+          '--border-strong': 'rgba(255,255,255,0.15)',
+          '--accent-primary': '#6C5AE0',
+          '--accent-text': '#A78BFA',
+          '--tile-bg': '#1c1f26',
+          '--tile-hover-bg': '#232730',
+        },
+        light: {
+          '--fg-primary': '#181A22',
+          '--bg-surface': '#ffffff',
+          '--accent-primary': '#6450C8',
+          '--accent-text': '#5B47C2',
+        },
+      }
+
+      const themeParam = new URLSearchParams(location.search).get('theme') || 'light'
+      document.documentElement.dataset.theme = themeParam
+      document.documentElement.style.colorScheme = themeParam
+      for (const [name, value] of Object.entries(HOST_TOKENS[themeParam] || {})) {
+        document.documentElement.style.setProperty(name, value)
+      }
+
       window.mpPluginBridge = {
         pluginId: 'NameRewrite',
         fetch: async (path, init = {}) => {
           const body = bodyFor(String(path || '').split('?')[0])
           return { ok: true, status: 200, text: async () => JSON.stringify(body), json: async () => body }
         },
-        getTheme: async () => document.documentElement.dataset.theme || 'light',
+        theme: themeParam,
+        getTheme: async () => themeParam,
         onThemeChange: () => () => {},
         reportHeight: () => {},
         toast: { success() {}, error() {}, info() {}, warning() {} },

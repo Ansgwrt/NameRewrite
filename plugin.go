@@ -40,7 +40,7 @@ func (p *NameRewritePlugin) Manifest() pluginsdk.Manifest {
 		ID:               PluginID,
 		StorageNamespace: PluginID,
 		Name:             "整理重命名改写器",
-		Version:          "1.1.13",
+		Version:          "1.1.14",
 		MinCoreVersion:   "1.0.0",
 		Description:      "通过 transfer.rename 同步 Hook 在整理落盘前链式改写目标文件名（含伴生字幕）：逐条字面/正则替换、仅作用于文件名末段、带只读预演，承接旧 Python 版 SmartRename 的自定义替换表能力。",
 		Author:           "Ansgwrt",

@@ -201,27 +201,29 @@ function lt(h, b) {
   b || (b = j);
   var M = "/api/v1/plugin/proxy/" + encodeURIComponent(F);
   function oe(e) {
-    h.dataset.theme = e === "light" ? "light" : "dark";
-    try {
-      h.parentElement && (h.parentElement.dataset.theme = h.dataset.theme);
-    } catch {
-    }
-    try {
-      window.parent !== window && document.documentElement && (document.documentElement.dataset.theme = h.dataset.theme);
-    } catch {
+    if (!(e !== "light" && e !== "dark")) {
+      h.dataset.theme = e;
+      try {
+        h.parentElement && (h.parentElement.dataset.theme = e);
+      } catch {
+      }
+      try {
+        window.parent !== window && document.documentElement && (document.documentElement.dataset.theme = e);
+      } catch {
+      }
     }
   }
   function Be() {
-    if (!b) return "dark";
+    if (!b) return null;
     if (b.theme === "light" || b.theme === "dark") return b.theme;
     if (typeof b.getTheme == "function")
       try {
         var e = b.getTheme();
         return e && typeof e.then == "function" ? (e.then(oe).catch(function() {
-        }), "dark") : e;
+        }), null) : e;
       } catch {
       }
-    return "dark";
+    return null;
   }
   oe(Be());
   var te = null;
