@@ -21,3 +21,6 @@ Thumbs.db
 
 # 本地验证残留
 /ui/verify/out/
+
+# 线上规则快照（含具体番剧名，不入库）
+presets/rules-live-*.json
