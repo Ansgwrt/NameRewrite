@@ -1,5 +1,6 @@
 # 构建产物（dist/ 需要提交，见 README）
 /namerewrite
+/namerewrite-new
 /namerewrite.exe
 /release/
 /dist/

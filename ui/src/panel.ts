@@ -311,6 +311,11 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
               } else if (patRaw.trim() === repRaw.trim() && repRaw.trim()) {
                 diagMsg = { severity: 'warning', message: '左右两侧内容完全相同，该规则不会产生任何变化' };
               }
+              // 替换片段右侧的尾随空白会被保存时丢弃（它会被原样拼进文件名），提前提示，
+              // 别让用户以为写了却有空格没生效。
+              if (!diagMsg && hasTrailing) {
+                diagMsg = { severity: 'warning', message: '替换片段右侧有尾随空白，保存时会被丢弃' };
+              }
 
               return {
                 line: line,
@@ -457,7 +462,9 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
         var state = {
           text: '',
           savedText: '',
-          modes: [],          // 每行的 plain / regex（与 cfg.rules 一一对应，仅规则行有值）
+          // 内容签名 → plain / regex。不能按行下标存：面板没有逐行类型控件，
+          // 下标一旦因增删行错位，保存时 kind 就会在 plain / regex 间漂移。
+          kinds: new Map(),
           cfg: null,
           rules: [],
           view: 'code',
@@ -493,7 +500,107 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
          * 文档 ⇄ 规则互转
          * 规则行：pattern => replacement（kind=plain）/ 无 => 的裸模式（kind=regex，等价正则片段）
          * ------------------------------------------------------------------ */
+        /**
+         * 规则的身份签名。
+         * 面板是纯文本编辑器，没有「这一行是正则」的控件 —— kind 只能来自后端配置。
+         * 早期实现把 kind 存成「按行下标的数组」（state.modes），用户增删一行后下标就错位，
+         * 保存时 kind 在 plain / regex 之间随机漂移（2026-12 线上 2Audio 规则两次被写坏即此因）。
+         * 改为「内容签名 → kind」的映射：只要这一行的 pattern/replacement/when 没变，
+         * 无论它被挪到第几行、上下插了多少行，kind 都能原样还原。
+         * 替换片段右侧的尾随空白在签名里归一掉 —— 保存时会被丢弃，不该影响身份判定。
+         */
+        function ruleSig(pattern, replacement, when) {
+          var rep = replacement === null || replacement === undefined ? '' : String(replacement);
+          rep = rep.replace(/[ \t]+$/, '');
+          return 'F' + String(pattern || '') + '\u0000' + rep + '\u0000' + String(when || '');
+        }
+
+        // 只按 pattern(+when) 的身份，用于「用户编辑了替换片段但类型不该变」的回落
+        function patternSig(pattern, when) {
+          return 'P' + String(pattern || '') + '\u0000' + String(when || '');
+        }
+
+        function patternOnlySig(pattern) {
+          return 'p' + String(pattern || '');
+        }
+
+        /**
+         * 拆解一行文本，返回该行的候选签名（按优先级）。
+         * 空行 / 分组标题 / 注释行返回 null —— 它们不承载 kind。
+         */
+        function lineSigs(raw) {
+          var body = raw;
+          var when = '';
+          var wpos = raw.indexOf('@@');
+          if (wpos >= 0) {
+            when = raw.slice(wpos + 2).trim();
+            body = raw.slice(0, wpos);
+          }
+          if (!body.trim()) return null;
+          if (SECTION_RE.test(body)) return null;
+          if (body.trim().charAt(0) === '#') return null;
+          var pattern = body.trim();
+          var replacement = '';
+          var sp = findOp(body, ' => ', '=>');
+          if (sp) {
+            pattern = body.slice(0, sp.index).trim();
+            replacement = body.slice(sp.index + sp.len).replace(/^[ \t]+/, '');
+          }
+          if (!pattern) return null;
+          return [ruleSig(pattern, replacement, when), patternSig(pattern, when), patternOnlySig(pattern)];
+        }
+
+        // 冲突时 regex 优先：一个 pattern 若被标成正则，说明是刻意为之，不该被 plain 覆盖
+        function rememberKind(map, key, mode) {
+          if (!key) return;
+          if (map.get(key) === 'regex') return;
+          map.set(key, mode);
+        }
+
+        function kindsFromRules(rules, into) {
+          var map = new Map();
+          if (into && typeof into.forEach === 'function') {
+            into.forEach(function (v, k) { map.set(k, v); });
+          }
+          (rules || []).forEach(function (r) {
+            var mode = r && r.kind === 'regex' ? 'regex' : 'plain';
+            var pat = (r && r.pattern) || '';
+            rememberKind(map, ruleSig(pat, r && r.replacement, r && r.when), mode);
+            rememberKind(map, patternSig(pat, r && r.when), mode);
+            rememberKind(map, patternOnlySig(pat), mode);
+          });
+          return map;
+        }
+
+        function kindForLine(pattern, replacement, when, kinds) {
+          if (!kinds || kinds.size === 0) return 'plain';
+          var direct = ruleSig(pattern, replacement, when);
+          if (kinds.has(direct)) return kinds.get(direct);
+          var byPat = patternSig(pattern, when);
+          if (kinds.has(byPat)) return kinds.get(byPat);
+          var byPatOnly = patternOnlySig(pattern);
+          if (kinds.has(byPatOnly)) return kinds.get(byPatOnly);
+          return 'plain';
+        }
+
+        /** 为整份文本逐行推导 kind 数组（供 analyze / 语法着色使用），与 textToRules 同一套判定 */
+        function modesForText(text, kinds) {
+          var rawLines = text.split(/\r?\n/);
+          var modes = new Array(rawLines.length);
+          for (var i = 0; i < rawLines.length; i += 1) {
+            var sigs = lineSigs(rawLines[i]);
+            if (!sigs) { modes[i] = null; continue; }
+            var mode = null;
+            for (var k = 0; k < sigs.length && !mode; k += 1) {
+              if (kinds && kinds.has(sigs[k])) mode = kinds.get(sigs[k]);
+            }
+            modes[i] = mode || 'plain';
+          }
+          return modes;
+        }
+
         function rulesToText(rules) {
+          var kinds = kindsFromRules(rules, null);
           var out = [];
           var modes = [];
           var lastGroup = null;
@@ -520,13 +627,12 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
             modes.push(mode);
             if (!r.note) lastGroup = null;
           });
-          return { text: out.join('\n'), modes: modes, lineCount: out.length };
+          return { text: out.join('\n'), modes: modes, kinds: kinds, lineCount: out.length };
         }
 
-        function textToRules(text, modes) {
+        function textToRules(text, kinds) {
           var rawLines = text.split(/\r?\n/);
           var rules = [];
-          var ruleIdx = -1;
           var currentNote = '';
           for (var i = 0; i < rawLines.length; i += 1) {
             var raw = rawLines[i];
@@ -547,19 +653,21 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
             }
             if (trimmed.charAt(0) === '#') continue;
 
-            var mode = modes && i < modes.length && modes[i] ? modes[i] : 'plain';
             var pattern = trimmed;
             var replacement = '';
             var sp = findOp(raw, ' => ', '=>');
             if (sp) {
               pattern = raw.slice(0, sp.index).trim();
               replacement = raw.slice(sp.index + sp.len);
-              // 右侧只去掉「语法性」前导空格，保留用户有意书写的尾随空格
+              // 右侧只去掉「语法性」前导空格
               replacement = replacement.replace(/^[ \t]+/, '');
+              // 尾随空白一律丢弃：它会原样拼进文件名，且会让内容签名与库里的规则对不上，
+              // 是 2Audio 规则被反复写坏的一个诱因。面板会在诊断里提示，不静默吞掉。
+              replacement = replacement.replace(/[ \t]+$/, '');
               if (replacement.length === 0) replacement = '';
             }
             if (!pattern) continue;
-            ruleIdx += 1;
+            var mode = kindForLine(pattern, replacement, when, kinds);
             rules.push({
               enabled: true,
               kind: mode === 'regex' ? 'regex' : 'plain',
@@ -920,7 +1028,7 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
         }
 
         function renderAll() {
-          state.analysis = analyze(state.text, state.modes);
+          state.analysis = analyze(state.text, modesForText(state.text, state.kinds));
           var queryLower = state.query.trim().toLowerCase();
           state.matches = [];
           if (queryLower) {
@@ -1610,7 +1718,7 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
         function save() {
           var btn = $('saveBtn');
           btn.disabled = true;
-          var rules = textToRules(state.text, state.modes);
+          var rules = textToRules(state.text, state.kinds);
           var scope = collectScope();
           var body = {
             enabled: scope.enabled,
@@ -1624,6 +1732,8 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
               state.savedText = state.text;
               state.rules = rules;
               state.cfg = body;
+              // 保存后把本轮判定并入签名表，后续再打开面板时 kind 才稳定
+              state.kinds = kindsFromRules(rules, state.kinds);
               $('ruleEnabledCount').textContent = String(rules.filter(function (r) { return r.enabled !== false; }).length);
               renderStatus();
               toast('已保存 ' + rules.length + ' 条规则', 'ok');
@@ -1668,11 +1778,10 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
               var rules = Array.isArray(cfg.rules) ? cfg.rules : [];
               state.cfg = cfg;
               state.rules = rules;
-              state.modes = rules.map(function (r) { return r.kind === 'regex' ? 'regex' : 'plain'; });
               var conv = rulesToText(rules);
               state.text = conv.text;
               state.savedText = conv.text;
-              state.modes = conv.modes;
+              state.kinds = conv.kinds;
 
               $('codeArea').value = state.text;
               $('enabledChk').checked = toBool(cfg.enabled, false);
@@ -1967,9 +2076,10 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
             var lastNonEmpty = lines.length;
             while (lastNonEmpty > 0 && !lines[lastNonEmpty - 1].trim()) lastNonEmpty -= 1;
             var newText = lines.slice(0, lastNonEmpty).join('\n') + (lastNonEmpty > 0 ? '\n' : '') + '新片段 => 替换片段';
-            var newModes = (state.modes || []).slice(0, lastNonEmpty);
-            newModes.push('plain');
-            state.modes = newModes;
+            // 新行先登记成 plain；其余行的 kind 由签名表按内容还原，与行号无关
+            rememberKind(state.kinds, ruleSig('新片段', '替换片段', ''), 'plain');
+            rememberKind(state.kinds, patternSig('新片段', ''), 'plain');
+            rememberKind(state.kinds, patternOnlySig('新片段'), 'plain');
             applyText(newText);
             if (state.view === 'preview') setView('code');
             requestAnimationFrame(function () {

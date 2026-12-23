@@ -56,14 +56,22 @@ const configData = {
     { enabled: true, kind: 'plain', note: '替换', pattern: '1080p.ADE', replacement: '1080p.x265.ADE' },
     { enabled: true, kind: 'plain', note: '替换', pattern: '朱音落语', replacement: '落语朱音' },
     { enabled: false, kind: 'plain', note: '替换', pattern: '1080P', replacement: '' },
+    // 字面规则但含正则元字符：面板绝不能自作聪明把它改成 regex
+    { enabled: true, kind: 'plain', note: '替换', pattern: '借出去的魔力要用[分期还款]强制收回', replacement: '借出去的魔力要用【分期还款】强制收回' },
     { enabled: true, kind: 'regex', note: '正则替换', pattern: '^(.*)\\.简繁内封(.*)$', replacement: '${1}.简繁日内封${2}' },
+    // 正则规则且替换片段带尾随空格：保存时须被丢弃
+    { enabled: true, kind: 'regex', note: '正则替换', pattern: '(1080p|2160p)\\.(ADE|7\u00b3ACG)', replacement: '${1}.2Audio.${2}   ' },
   ],
 }
-const statsData = { enabled: true, apply_to_companion: true, hit_count: 42, rules_active: 3, rules_total: 4 }
+const statsData = { enabled: true, apply_to_companion: true, hit_count: 42, rules_active: 5, rules_total: 6 }
 const calls = []
 
+// 假后端：POST /config 会把配置存下来，之后 GET /config 返回存下的那份。
+// 这样才能真的验证「保存 → 重新打开面板」这一整圈有没有把 kind 写坏。
+let servedConfig = configData
+
 function bodyFor(u) {
-  if (u.endsWith('/config')) return { success: true, data: configData }
+  if (u.endsWith('/config')) return { success: true, data: servedConfig }
   if (u.endsWith('/stats')) return { success: true, data: statsData }
   if (u.endsWith('/preview')) return { success: true, data: { rel_path: 'x.mkv', rewritten: 'y.mkv', hits: [] } }
   return { success: true, data: {} }
@@ -88,6 +96,10 @@ const ctx = {
   fetch: async (path, init = {}) => {
     const u = String(path)
     calls.push({ via: 'ctx', method: init.method || 'GET', url: u, body: init.body })
+    // 模拟真后端：保存后配置就变成刚提交的那份
+    if ((init.method || 'GET') === 'POST' && u.endsWith('/config') && init.body) {
+      try { servedConfig = JSON.parse(String(init.body)) } catch { /* 忽略 */ }
+    }
     const body = bodyFor(u)
     return { ok: true, status: 200, text: async () => JSON.stringify(body) }
   },
@@ -207,7 +219,47 @@ try {
   await new Promise(r => setTimeout(r, 80))
   const posted = calls.filter(c => c.method === 'POST' && c.url === '/config')
   if (posted.length === 0) bad('POST /config', '未发出保存请求')
-  else ok('POST /config 已发出')
+  else {
+    ok('POST /config 已发出')
+    // 关键回归：面板是一份纯文本，kind 只能沿用后端配置。
+    // 早期按下标存 kind，用户在中间插一行后下标错位，保存时就会把 kind 写坏。
+    const sent = JSON.parse(String(posted[posted.length - 1].body))
+    const byPat = p => sent.rules.find(r => r.pattern === p)
+
+    const litRule = byPat('借出去的魔力要用[分期还款]强制收回')
+    if (!litRule) bad('字面规则保留', '保存后丢失')
+    else if (litRule.kind !== 'plain') bad('字面规则类型', `含正则元字符的字面规则被改成 ${litRule.kind}`)
+    else ok('字面规则类型保持不变', 'plain（元字符不触发类型推断）')
+
+    const reRule = byPat('^(.*)\\.简繁内封(.*)$')
+    if (!reRule) bad('正则规则保留', '保存后丢失')
+    else if (reRule.kind !== 'regex') bad('正则规则类型', `被改成 ${reRule.kind}`)
+    else ok('正则规则类型保持不变', 'regex')
+
+    const audioRule = byPat('(1080p|2160p)\\.(ADE|7³ACG)')
+    if (!audioRule) bad('音轨规则保留', '保存后丢失')
+    else {
+      if (audioRule.kind !== 'regex') bad('音轨规则类型', `被改成 ${audioRule.kind}（线上 2Audio 两条链路即因此失效）`)
+      else ok('音轨规则类型保持不变', 'regex')
+      if (/[ \t]$/.test(audioRule.replacement)) bad('尾随空格', `replacement 仍带尾随空白: ${JSON.stringify(audioRule.replacement)}`)
+      else ok('尾随空格已丢弃', JSON.stringify(audioRule.replacement))
+    }
+
+    // 上下插行不得改变既有规则的 kind：模拟用户在文档开头插一行注释式规则
+    const before = area.value
+    area.value = '新插入的前置规则 => 前置替换\n' + before
+    area.dispatchEvent(new window.Event('input', { bubbles: true }))
+    await new Promise(r => setTimeout(r, 30))
+    rootEl.querySelector('#saveBtn').click()
+    await new Promise(r => setTimeout(r, 80))
+    const round2 = JSON.parse(String(calls.filter(c => c.method === 'POST' && c.url === '/config').pop().body))
+    const reAfter = round2.rules.find(r => r.pattern === '^(.*)\\.简繁内封(.*)$')
+    const litAfter = round2.rules.find(r => r.pattern === '借出去的魔力要用[分期还款]强制收回')
+    if (!reAfter || reAfter.kind !== 'regex') bad('插行后正则类型', `变成 ${reAfter && reAfter.kind}`)
+    else ok('插行后正则类型仍为 regex')
+    if (!litAfter || litAfter.kind !== 'plain') bad('插行后字面类型', `变成 ${litAfter && litAfter.kind}`)
+    else ok('插行后字面类型仍为 plain')
+  }
 } catch (err) {
   bad('交互链路', err && err.message ? err.message : String(err))
 }
