@@ -1,0 +1,33 @@
+# 行尾统一为 LF。
+#
+# 上游 4Nest/moviepilot-neo-go 的 pkg/pluginsdk 是 LF；本仓库早期在 Windows 上
+# 提交过一批 CRLF 文件（sdk/pluginsdk/*.go、registry.json 等），导致 sync-sdk
+# workflow 每次同步上游都会把整文件行尾翻一遍 —— 一个 +840/−55 的实质改动会显示成
+# +6230/−5445，diff 完全没法看，真正的 API 变化被噪声埋掉。
+#
+# 这里统一规定：仓库里一律存 LF，检出到工作区时也不做转换（eol=lf）。
+# 二进制文件不参与行尾处理。
+
+* text=auto eol=lf
+
+*.go      text eol=lf
+*.ts      text eol=lf
+*.tsx     text eol=lf
+*.js      text eol=lf
+*.mjs     text eol=lf
+*.css     text eol=lf
+*.html    text eol=lf
+*.json    text eol=lf
+*.yaml    text eol=lf
+*.yml     text eol=lf
+*.md      text eol=lf
+*.ps1     text eol=lf
+*.sh      text eol=lf
+
+# 二进制
+*.png     binary
+*.ico     binary
+*.zip     binary
+*.tar.gz  binary
+namerewrite     binary
+namerewrite.exe binary
