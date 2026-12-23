@@ -9,8 +9,8 @@
 | 项 | 值 |
 |---|---|
 | 上游仓库 | https://github.com/4Nest/moviepilot-neo-go |
-| 上游 tag | `main`（commit `60e398b8edb212a94563083955e106950cf4b7e9`） |
-| 同步时间 | 2026-12-18 |
+| 上游 tag | `main`（commit `0cc5e6347393f7590b2097b7feb79850ab495c13`） |
+| 同步时间 | 2026-12-23 |
 | 唯一外部依赖 | `gopkg.in/yaml.v3 v3.0.1` |
 
 ## 自动同步
@@ -42,7 +42,7 @@
 ## 手动升级
 
 ```bash
-git clone --depth 1 --branch v1.0.4 https://github.com/4Nest/moviepilot-neo-go.git /tmp/mpng
+git clone --depth 1 --branch main https://github.com/4Nest/moviepilot-neo-go.git /tmp/mpng
 rsync -a --delete \
   --exclude 'go.mod' --exclude 'go.sum' --exclude '*_test.go' --exclude 'VENDORED.md' \
   /tmp/mpng/pkg/pluginsdk/ sdk/pluginsdk/
