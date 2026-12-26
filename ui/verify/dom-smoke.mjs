@@ -264,7 +264,73 @@ try {
   bad('交互链路', err && err.message ? err.message : String(err))
 }
 
-console.log('== 7. 快捷片段折叠记忆 ==')
+console.log('== 7. 匹配方式可视化与切换 ==')
+try {
+  // 切到预览视图，检查每行都带「正则 / 字面」徽章
+  rootEl.querySelector('.segmented button[data-view="preview"]').click()
+  await new Promise(r => setTimeout(r, 30))
+  const badges = [...rootEl.querySelectorAll('#previewList .mode-toggle')]
+  if (badges.length === 0) bad('匹配方式徽章', '预览列表里没有任何 .mode-toggle')
+  else {
+    const labels = [...new Set(badges.map(b => b.textContent.trim()))].sort().join('/')
+    ok('匹配方式徽章', `${badges.length} 个，取值 ${labels}`)
+    if (!badges.some(b => b.textContent.trim() === '正则')) bad('正则徽章', '一条正则规则都没标出来')
+    if (!badges.some(b => b.textContent.trim() === '字面')) bad('字面徽章', '一条字面规则都没标出来')
+  }
+
+  // 字面徽章点一下 → 该行变正则，且保存出去 kind=regex
+  const litToggle = badges.find(b => b.dataset.mode === 'plain')
+  if (!litToggle) bad('字面徽章定位', '找不到 data-mode=plain 的徽章')
+  else {
+    const lineNo = litToggle.dataset.line
+    const row = litToggle.closest('.preview-row')
+    const patText = row && row.querySelector('.pat') ? row.querySelector('.pat').textContent : ''
+    if (!patText) bad('字面徽章所属行', '取不到 pattern')
+    litToggle.click()
+    await new Promise(r => setTimeout(r, 40))
+    const after = rootEl.querySelector(`#previewList .mode-toggle[data-line="${lineNo}"]`)
+    if (!after) bad('切换后徽章', '该行徽章消失')
+    else if (after.dataset.mode !== 'regex') bad('切换后徽章', `仍是 ${after.dataset.mode}`)
+    else ok('徽章点击切换', `L${lineNo} 字面 → 正则（${patText}）`)
+
+    rootEl.querySelector('#saveBtn').click()
+    await new Promise(r => setTimeout(r, 80))
+    const sent = JSON.parse(String(calls.filter(c => c.method === 'POST' && c.url === '/config').pop().body))
+    const flipped = sent.rules.find(r => r.pattern === patText)
+    if (!flipped) bad('切换后保存', `规则 ${patText} 丢失`)
+    else if (flipped.kind !== 'regex') bad('切换后保存 kind', `${patText} 仍是 ${flipped.kind}`)
+    else ok('切换后保存 kind', `${patText} → regex（用户显式选择被尊重）`)
+
+    // ⌥R 快捷键：把光标放回那行再切回去
+    const area2 = rootEl.querySelector('#codeArea')
+    const rawLines = area2.value.split('\n')
+    const targetIdx = rawLines.findIndex(l => l.indexOf(patText) >= 0)
+    if (targetIdx < 0) bad('⌥R 定位', '找不到目标行')
+    else {
+      area2.focus()
+      const pos = rawLines.slice(0, targetIdx).join('\n').length + (targetIdx > 0 ? 1 : 0)
+      area2.setSelectionRange(pos, pos)
+      area2.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'r', altKey: true, bubbles: true }))
+      await new Promise(r => setTimeout(r, 40))
+      rootEl.querySelector('#saveBtn').click()
+      await new Promise(r => setTimeout(r, 80))
+      const sent2 = JSON.parse(String(calls.filter(c => c.method === 'POST' && c.url === '/config').pop().body))
+      const back = sent2.rules.find(r => r.pattern === patText)
+      if (!back) bad('⌥R 保存', '规则丢失')
+      else if (back.kind !== 'plain') bad('⌥R 切换 kind', `仍为 ${back.kind}，期望切回 plain`)
+      else ok('⌥R 切回字面', 'regex → plain')
+    }
+  }
+
+  // 统计文案要按匹配方式给数，不能被「替换 / 字面」这种旧口径糊住
+  const statsText = (rootEl.querySelector('#statusStats') || {}).textContent || ''
+  if (!/正则/.test(statsText)) bad('状态栏统计口径', statsText)
+  else ok('状态栏统计口径', statsText.trim())
+} catch (err) {
+  bad('匹配方式切换', err && err.message ? err.message : String(err))
+}
+
+console.log('== 8. 快捷片段折叠记忆 ==')
 try {
   const toggleBtn = rootEl.querySelector('#snippetToggle')
   const snipBody = rootEl.querySelector('#snippetBody')
@@ -309,7 +375,7 @@ try {
   bad('折叠记忆', err && err.message ? err.message : String(err))
 }
 
-console.log('== 8. 卸载与重挂载（记忆生效） ==')
+console.log('== 9. 卸载与重挂载（记忆生效） ==')
 try {
   if (typeof dispose === 'function') dispose()
   if (rootEl.children.length !== 0) bad('dispose 清理', '仍有子节点')

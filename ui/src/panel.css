@@ -161,6 +161,16 @@ html, body {
       .badge.teal { background: var(--tone-cyan-soft); color: var(--tone-teal); }
       .badge.amber { background: var(--tone-amber-soft); color: var(--tone-amber); }
 
+      /* 匹配方式徽章可点：正则/字面直接决定这条规则走 RE2 还是字面替换，
+         长得一样却行为不同正是线上规则静默失效的来源，所以让它可点、可辨。 */
+      .badge.mode-toggle {
+        cursor: pointer;
+        border: 1px solid transparent;
+        transition: border-color .14s ease, filter .14s ease;
+      }
+      .badge.mode-toggle:hover { border-color: currentColor; filter: brightness(1.06); }
+      .badge.mode-toggle:active { filter: brightness(.94); }
+
       /* 输入控件 */
       .field {
         height: 28px; padding: 0 8px; border-radius: 7px; width: 100%;

@@ -169,6 +169,34 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
           return false;
         }
 
+        /**
+         * 判断一段 pattern 是否「明显是正则」——只认强烈信号，用于给没有历史 kind 的行推断类型。
+         *
+         * 为什么不能直接用 isRegexPattern：它把 `[]{}` 也算元字符，而中文规则里
+         * `借出去的魔力要用[分期还款]强制收回`、`{{title}}` 这类写法全是**字面**语义，
+         * 一旦推断成正则就会变成字符类 / 量词，静默改变行为。所以这里先剥掉宿主变量
+         * `{{...}}`，再只看 `\ | ( ) + * ? ^ $`（`{}[]` 不参与判定：真正用到的
+         * `\d{2}`、`[^ ]` 一定伴随 `\` 或 `^`，会被下面的信号捕获）。
+         *
+         * 这份判定只在「该行没有任何 kind 记录」时兜底（见 kindForLine），
+         * 已有规则的类型一律以库里的 kind 为准，不会被推断覆盖。
+         */
+        // 强信号：这些字符在真实文件名里几乎不存在，出现即意味着用户写的是正则。
+        // 刻意不含 ( ) * + ? [ ] { } —— 括号在文件名里很常见（如 `[Group] (2024)`），
+        // 把它们当推断依据会把字面规则误改成正则，反而改变匹配行为。
+        var RE_STRONG = '\\|^$';
+
+        function looksLikeRegex(text) {
+          if (!text) return false;
+          var probe = String(text).replace(/\{\{[^{}]*\}\}/g, '');
+          if (probe.indexOf('(?') >= 0) return true;
+          if (/\.\*|\.\+/.test(probe)) return true;
+          for (var i = 0; i < RE_STRONG.length; i += 1) {
+            if (probe.indexOf(RE_STRONG[i]) >= 0) return true;
+          }
+          return false;
+        }
+
         function pushToken(tokens, type, text) {
           if (!text) return;
           var last = tokens[tokens.length - 1];
@@ -316,11 +344,20 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
               if (!diagMsg && hasTrailing) {
                 diagMsg = { severity: 'warning', message: '替换片段右侧有尾随空白，保存时会被丢弃' };
               }
+              // 这条最容易哑火：左侧写着 `\.` `|` `^` `$` 却按字面匹配，
+              // 整条规则永不命中且没有任何报错（线上 FROGE / 2Audio 就是这样失效的）。
+              if (!diagMsg && mode === 'plain' && looksLikeRegex(patRaw)) {
+                diagMsg = {
+                  severity: 'warning',
+                  message: '左侧含正则特征（\\. | ^ $ (?) 等），但当前按字面匹配；按 ⌥R 或点徽章切成「正则」',
+                };
+              }
 
               return {
                 line: line,
                 raw: raw,
                 kind: diagMsg && diagMsg.severity === 'error' ? 'invalid' : 'replace',
+                matchMode: mode === 'regex' ? 'regex' : 'plain',
                 pattern: patRaw.trim(),
                 replacement: repRaw,
                 hasTrailingSpace: hasTrailing,
@@ -338,7 +375,7 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
           } else if (trimmed.indexOf('=>') < 0 && isRegexPattern(trimmed) && mode === 'plain') {
             plainDiag = {
               severity: 'warning',
-              message: '包含正则元字符，但当前按字面匹配；若确需正则请把类型切成「正则」',
+              message: '包含正则元字符，但当前按字面匹配；按 ⌥R 切成「正则」',
             };
           }
 
@@ -346,6 +383,7 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
             line: line,
             raw: raw,
             kind: plainDiag && plainDiag.severity === 'error' ? 'invalid' : 'plain',
+            matchMode: mode === 'regex' ? 'regex' : 'plain',
             pattern: trimmed,
             replacement: '',
             tokens: tokens,
@@ -359,7 +397,16 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
           var lines = new Array(rawLines.length);
           var sections = [];
           var diagnostics = [];
-          var stats = { ruleCount: 0, commentCount: 0, replaceCount: 0, plainCount: 0, invalidCount: 0, enabledCount: 0, disabledCount: 0 };
+          var stats = {
+            ruleCount: 0,
+            commentCount: 0,
+            replaceCount: 0,
+            regexCount: 0,
+            plainCount: 0,
+            invalidCount: 0,
+            enabledCount: 0,
+            disabledCount: 0,
+          };
           var activeSectionIdx = -1;
           var ruleIdx = -1;
 
@@ -390,8 +437,12 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
               stats.ruleCount += 1;
               if (activeSectionIdx >= 0) sections[activeSectionIdx].count += 1;
               if (parsed.kind === 'replace') stats.replaceCount += 1;
-              else if (parsed.kind === 'plain') stats.plainCount += 1;
-              else if (parsed.kind === 'invalid') stats.invalidCount += 1;
+              if (parsed.kind === 'invalid') stats.invalidCount += 1;
+              // 统计口径按「匹配方式」而不是「有没有 =>」：
+              // kind=plain 却写成正则就是 FROGE 规则静默失效的原因，
+              // 所以两种匹配方式必须在数字上分开可见。
+              if (parsed.matchMode === 'regex') stats.regexCount += 1;
+              else stats.plainCount += 1;
             }
 
             if (parsed.diagnostic) diagnostics.push(Object.assign({ line: parsed.line }, parsed.diagnostic));
@@ -439,14 +490,15 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
           return frag;
         }
 
-        function kindBadge(kind) {
-          switch (kind) {
-            case 'replace': return { label: '替换', cls: 'ok' };
-            case 'plain': return { label: '字面', cls: 'neutral' };
-            case 'invalid': return { label: '异常', cls: 'err' };
-            case 'section': return { label: '分组', cls: 'cyan' };
-            default: return { label: '规则', cls: 'neutral' };
-          }
+        /**
+         * 匹配方式徽章。kind 只说「有没有 =>」，真正决定行为的是 kind=plain/regex：
+         * plain 走 strings.ReplaceAll（字面），regex 走 Go RE2。二者在编辑器里长得一模一样，
+         * 这正是 2026-12 线上 FROGE / 2Audio 规则被静默写着不生效的根源 —— 所以徽章必须显式区分。
+         */
+        function matchBadge(mode) {
+          return mode === 'regex'
+            ? { label: '正则', cls: 'violet', title: '按正则匹配（Go RE2）。点此切成字面' }
+            : { label: '字面', cls: 'neutral', title: '按字面匹配，元字符不解释。点此切成正则' };
         }
 
         /* ------------------------------------------------------------------ *
@@ -785,7 +837,9 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
             } else if (state.previewFilter === 'replace') {
               if (item.kind !== 'replace') return;
             } else if (state.previewFilter === 'plain') {
-              if (item.kind !== 'plain') return;
+              if (item.matchMode !== 'plain') return;
+            } else if (state.previewFilter === 'regex') {
+              if (item.matchMode !== 'regex') return;
             } else if (state.previewFilter === 'section') {
               if (item.kind !== 'section' && item.kind !== 'comment') return;
             }
@@ -799,6 +853,7 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
           var chips = [
             { id: 'all', label: '全部', count: stats.ruleCount },
             { id: 'replace', label: '替换', count: stats.replaceCount },
+            { id: 'regex', label: '正则', count: stats.regexCount },
             { id: 'plain', label: '字面', count: stats.plainCount },
             { id: 'section', label: '分组', count: state.analysis.sections.length },
           ];
@@ -889,10 +944,14 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
 
             var head = document.createElement('div');
             head.className = 'line-io';
-            var badge = kindBadge(item.kind);
+            var mb = matchBadge(item.matchMode);
+            // 用 span 而不是 button：外层 row 本身就是 <button>，嵌套按钮是非法 HTML
             var bEl = document.createElement('span');
-            bEl.className = 'badge ' + badge.cls;
-            bEl.textContent = badge.label;
+            bEl.className = 'badge mode-toggle ' + mb.cls;
+            bEl.textContent = mb.label;
+            bEl.title = mb.title;
+            bEl.dataset.line = String(item.line);
+            bEl.dataset.mode = item.matchMode;
             head.appendChild(bEl);
 
             var pat = document.createElement('span');
@@ -997,7 +1056,7 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
           }
           $('statusStats').textContent =
             '有效规则 ' + stats.ruleCount + ' · 注释 ' + stats.commentCount +
-            '（替换 ' + stats.replaceCount + ' / 字面 ' + stats.plainCount + '）';
+            '（匹配：正则 ' + stats.regexCount + ' / 字面 ' + stats.plainCount + '）';
           $('statusCursor').textContent = '行 ' + state.cursorLine + ', 列 ' + state.cursorCol;
           $('ruleCount').textContent = String(stats.ruleCount);
 
@@ -1167,8 +1226,8 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
             label: '规则骨架',
             items: [
               { label: '替换规则', tpl: '原始片段 => 替换片段', ss: 0, se: 4 },
-              { label: '正则规则', tpl: '(?i)正则模式(.*) => 替换${1}', ss: 0, se: 4, tone: 'regex' },
-              { label: '捕获组包裹', tpl: '(.*)片段(.*) => ${1}替换${2}', ss: 0, se: 4, tone: 'regex' },
+              { label: '正则规则', tpl: '(?i)正则模式(.*) => 替换${1}', ss: 0, se: 4, tone: 'regex', mode: 'regex' },
+              { label: '捕获组包裹', tpl: '(.*)片段(.*) => ${1}替换${2}', ss: 0, se: 4, tone: 'regex', mode: 'regex' },
               { label: '删除片段', tpl: '要删除的片段 => ', ss: 0, se: 6, tone: 'danger' },
               { label: '分组标题', tpl: '============= 分组名称 =============', ss: 15, se: 19 },
               { label: '注释行', tpl: '# 说明文字', ss: 2, se: 6 },
@@ -1413,7 +1472,7 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
               code.textContent = sn.tpl.length > 26 ? sn.tpl.slice(0, 26) + '…' : sn.tpl;
               b.appendChild(code);
             }
-            b.addEventListener('click', function () { insertSnippet(sn.tpl, sn.ss, sn.se); });
+            b.addEventListener('click', function () { insertSnippet(sn.tpl, sn.ss, sn.se, sn.mode); });
             // 阻止按下时把焦点从编辑器抢走，否则插入点会丢
             b.addEventListener('mousedown', function (e) { e.preventDefault(); });
             host.appendChild(b);
@@ -1548,7 +1607,7 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
           renderAll();
         }
 
-        function insertSnippet(template, selectStart, selectEnd) {
+        function insertSnippet(template, selectStart, selectEnd, mode) {
           var area = $('codeArea');
           var value = state.text;
           // 插入点来源优先级：
@@ -1593,6 +1652,15 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
             insertOffset = start;
           }
           applyText(nextValue);
+          // 片段本身就是一条完整正则规则时（「正则规则」「捕获组包裹」模板），
+          // 顺手把插入行的匹配方式定成正则。否则用户插了正则模板、类型还停在字面，
+          // 规则入库后按字面量匹配，永不命中 —— 线上 FROGE 规则就是这么失效的。
+          // 只有「整行模板」才带 mode；片段库里的 `(.*)`、`|` 这类语法碎片不改类型，
+          // 它们只是往已有规则里补字符。
+          if (mode) {
+            var ln = nextValue.slice(0, insertOffset).split('\n').length;
+            if (setLineMatchMode(ln, mode)) renderAll();
+          }
           requestAnimationFrame(function () {
             var a = $('codeArea');
             if (!a) return;
@@ -1697,7 +1765,79 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
               a.setSelectionRange(s4 + 2, s4 + 2);
               syncCursor(a);
             });
+            return;
           }
+          // ⌥R：把光标所在行（或选中覆盖的每一行）在「正则 / 字面」之间切换。
+          // kind 是内容签名映射，改它就等于改这一行将来保存时的匹配方式。
+          if (e.altKey && !mod && e.key.toLowerCase() === 'r') {
+            e.preventDefault();
+            toggleMatchModeForSelection(area);
+          }
+        }
+
+        /**
+         * 换掉某一行的匹配方式。target 为空则取反。
+         * 当前值直接读 self.analysis —— 那已经是 modesForText 用完整签名算出来的结果，
+         * 不必在这里重新拼 pattern/replacement/when。
+         * 返回切换后的模式；该行不是规则行时返回 null。
+         */
+        function setLineMatchMode(lineNo, target) {
+          var idx = lineNo - 1;
+          var rows = (state.analysis && state.analysis.lines) || [];
+          var row = rows[idx];
+          if (!row || !row.matchMode) return null;
+          var next = target || (row.matchMode === 'regex' ? 'plain' : 'regex');
+          var sigs = lineSigs(row.raw || '');
+          if (!sigs) return null;
+          sigs.forEach(function (sig) { state.kinds.set(sig, next); });
+          row.matchMode = next; // 让紧随其后的 renderAll 之前的状态也自洽
+          return next;
+        }
+
+        function lineStarts(text) {
+          var starts = [0];
+          for (var i = 0; i < text.length; i += 1) {
+            if (text.charCodeAt(i) === 10) starts.push(i + 1);
+          }
+          return starts;
+        }
+
+        function toggleMatchModeForSelection(area) {
+          var start = area.selectionStart || 0;
+          var end = area.selectionEnd || start;
+          var starts = lineStarts(state.text);
+          var firstLine = starts.length;
+          var lastLine = 1;
+          for (var j = 0; j < starts.length; j += 1) {
+            var nextStart = j + 1 < starts.length ? starts[j + 1] - 1 : state.text.length + 1;
+            if (start < nextStart) { firstLine = Math.min(firstLine, j + 1); }
+            if (end < nextStart) { lastLine = Math.max(lastLine, j + 1); break; }
+          }
+          if (firstLine > lastLine) { firstLine = lastLine; }
+
+          var changed = 0;
+          var mode = null;
+          for (var ln = firstLine; ln <= lastLine; ln += 1) {
+            // 第一行按当前值取反，其余行跟随同一目标，避免区间内两种类型被翻成混杂
+            var applied = setLineMatchMode(ln, mode);
+            if (applied) {
+              changed += 1;
+              mode = applied;
+            }
+          }
+          if (!changed) {
+            toast('当前行不是规则行，无法切换匹配方式', 'warn');
+            return;
+          }
+          renderAll();
+          requestAnimationFrame(function () {
+            var a = $('codeArea');
+            if (!a) return;
+            a.focus();
+            a.setSelectionRange(start, end);
+            syncCursor(a);
+          });
+          toast('匹配方式已切为「' + (mode === 'regex' ? '正则' : '字面') + '」' + (changed > 1 ? '，共 ' + changed + ' 行' : ''), 'ok');
         }
 
         /* ------------------------------------------------------------------ *
@@ -2019,6 +2159,17 @@ export function mount(root: HTMLElement, ctx?: any): () => void {
               state.previewExpanded = true;
               renderPreview();
               reportHeight();
+              return;
+            }
+            // 徽章点击 = 切换该行匹配方式，不要顺带跳行
+            var toggle = e.target.closest('.mode-toggle');
+            if (toggle) {
+              e.preventDefault();
+              e.stopPropagation();
+              var applied = setLineMatchMode(Number(toggle.dataset.line), null);
+              if (!applied) return;
+              renderAll();
+              toast('第 ' + toggle.dataset.line + ' 行已切为「' + (applied === 'regex' ? '正则' : '字面') + '」', 'ok');
               return;
             }
             var row = e.target.closest('[data-line]');
