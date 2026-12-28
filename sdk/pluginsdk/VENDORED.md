@@ -9,8 +9,8 @@
 | 项 | 值 |
 |---|---|
 | 上游仓库 | https://github.com/4Nest/moviepilot-neo-go |
-| 上游 tag | `main`（commit `0cc5e6347393f7590b2097b7feb79850ab495c13`） |
-| 同步时间 | 2026-12-23 |
+| 上游 tag | `main`（commit `6d03d33c792fa1244d19b093048ac10d163147cd`） |
+| 同步时间 | 2026-12-28 |
 | 唯一外部依赖 | `gopkg.in/yaml.v3 v3.0.1` |
 
 ## 自动同步
