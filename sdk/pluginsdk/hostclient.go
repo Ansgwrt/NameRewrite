@@ -3,6 +3,7 @@ package pluginsdk
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,6 +15,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -23,20 +25,42 @@ var ErrForbidden = errors.New("宿主拒绝访问：插件未声明所需权限�
 // ErrPolicyBlocked 表示请求因宿主安全策略（如 SSRF 防护、同域校验或目标地址限制）被拒绝，而非插件权限或令牌问题。
 var ErrPolicyBlocked = errors.New("宿主安全策略拒绝访问")
 
-// hostPolicyBlockedError 在展示清晰安全策略拒绝文案的同时，兼容 errors.Is(..., ErrPolicyBlocked) 与 errors.Is(..., ErrForbidden)。
+// hostPolicyBlockedError 在展示清晰安全策略拒绝文案的同时，兼容 errors.Is(..., ErrPolicyBlocked)、errors.Is(..., ErrForbidden) 与 IsHostStatus。
 type hostPolicyBlockedError struct {
-	detail string
+	status *hostStatusError
 }
 
 func (e *hostPolicyBlockedError) Error() string {
-	if e.detail != "" {
-		return fmt.Sprintf("%s: %s", ErrPolicyBlocked.Error(), e.detail)
+	if e.status != nil && e.status.message != "" {
+		return fmt.Sprintf("%s: %s", ErrPolicyBlocked.Error(), e.status.message)
 	}
 	return ErrPolicyBlocked.Error()
 }
 
 func (e *hostPolicyBlockedError) Unwrap() []error {
-	return []error{ErrPolicyBlocked, ErrForbidden}
+	if e.status == nil {
+		return []error{ErrPolicyBlocked, ErrForbidden}
+	}
+	return []error{ErrPolicyBlocked, ErrForbidden, e.status}
+}
+
+// hostForbiddenError 在保留 ErrForbidden 语义的同时携带底层 HTTP 状态码（401/403），供 IsHostStatus 精确识别。
+type hostForbiddenError struct {
+	status *hostStatusError
+}
+
+func (e *hostForbiddenError) Error() string {
+	if e.status != nil && e.status.message != "" {
+		return fmt.Sprintf("%s: %s", ErrForbidden.Error(), e.status.message)
+	}
+	return ErrForbidden.Error()
+}
+
+func (e *hostForbiddenError) Unwrap() []error {
+	if e.status == nil {
+		return []error{ErrForbidden}
+	}
+	return []error{ErrForbidden, e.status}
 }
 
 func formatHostForbiddenError(resp *http.Response, rawResp []byte) error {
@@ -45,21 +69,44 @@ func formatHostForbiddenError(resp *http.Response, rawResp []byte) error {
 	if json.Unmarshal(rawResp, &apiErr) == nil && strings.TrimSpace(apiErr.Message) != "" {
 		detail = strings.TrimSpace(apiErr.Message)
 	}
+	statusCode := http.StatusForbidden
 	reason := ""
 	if resp != nil {
+		if resp.StatusCode > 0 {
+			statusCode = resp.StatusCode
+		}
 		reason = strings.ToLower(strings.TrimSpace(resp.Header.Get(HeaderHostRejectReason)))
 	}
-	if resp != nil && resp.StatusCode == http.StatusForbidden && (reason == HostRejectReasonPolicy || reason == "ssrf") {
-		return &hostPolicyBlockedError{detail: detail}
+	stErr := &hostStatusError{statusCode: statusCode, message: detail}
+	if statusCode == http.StatusForbidden && (reason == HostRejectReasonPolicy || reason == "ssrf") {
+		return &hostPolicyBlockedError{status: stErr}
 	}
-	if detail != "" {
-		return fmt.Errorf("%w: %s", ErrForbidden, detail)
-	}
-	return ErrForbidden
+	return &hostForbiddenError{status: stErr}
 }
 
 // DefaultMaxHostResponseBytes 为单次宿主 JSON 响应体的默认读取上限（24 MiB）。
 const DefaultMaxHostResponseBytes int64 = 24 << 20
+
+// DefaultHostClientTimeout 为常规宿主能力桥 RPC 的默认超时（35s），仅在调用方 ctx 未设置 Deadline 时生效。
+const DefaultHostClientTimeout = 35 * time.Second
+
+// DefaultLongOperationTimeout 为下载器快照采集、转种、加种、批量控制等已知长耗时宿主能力桥 RPC 的默认超时（3m），
+// 仅在调用方 ctx 未设置 Deadline 时生效；调用方传入带 Deadline 的 ctx 时始终以 ctx 为准。
+const DefaultLongOperationTimeout = 3 * time.Minute
+
+const (
+	// hostRequestTimeoutMargin 为携带宿主侧超时预算的代理抓取 RPC 在无 ctx Deadline 时预留的流控与通信余量（10s），
+	// 避免宿主在自身超时上限内完成响应前被 SDK 客户端提前截断。
+	hostRequestTimeoutMargin = 10 * time.Second
+
+	// 以下常量与宿主侧代理抓取端点的超时契约对齐（internal/pluginhost/sitefetch*.go、internal/api/plugin_capabilities.go）。
+	siteFetchHostMaxTimeout        = 30 * time.Second
+	siteFetchTorrentHostMaxTimeout = 60 * time.Second
+	netFetchHostDefaultTimeout     = 18 * time.Second
+	netFetchHostMaxTimeout         = 30 * time.Second
+	rssFetchHostDefaultTimeout     = 60 * time.Second
+	rssFetchHostMaxTimeout         = 240 * time.Second
+)
 
 const (
 	defaultTransferSafetyPageLimit    = 2000
@@ -70,8 +117,85 @@ const (
 // ErrResponseTooLarge 表示宿主单次 JSON 响应体超过客户端安全读取上限。
 var ErrResponseTooLarge = errors.New("宿主响应体超过单次读取上限")
 
-// ErrUnsupportedCapability 表示较老版本宿主尚未实现对应能力探测或桥接端点（如 HTTP 404/501）。
+// ErrUnsupportedCapability 表示较老版本宿主尚未实现对应能力探测或桥接端点（如未注册端点 HTTP 404，或 HTTP 405/501）。
 var ErrUnsupportedCapability = errors.New("当前宿主版本不支持该能力端点")
+
+// IsUnsupportedCapability 判断错误是否表示当前宿主不支持目标能力端点（等价于 errors.Is(err, ErrUnsupportedCapability)）。
+func IsUnsupportedCapability(err error) bool {
+	return errors.Is(err, ErrUnsupportedCapability)
+}
+
+// ErrRateLimited 表示宿主能力桥因站点访问频率流控或上游 HTTP 429 冷却拒绝了本次请求。
+var ErrRateLimited = errors.New("宿主站点访问频率流控已触发")
+
+// HostRateLimitError 表示宿主能力桥返回 HTTP 429 限流错误，携带状态码、结构化错误码与解析后的建议重试时长 RetryAfter。
+// 支持 errors.Is(err, ErrRateLimited)、IsRateLimited(err)、IsHostStatus(err, http.StatusTooManyRequests) 与 errors.As。
+type HostRateLimitError struct {
+	StatusCode int
+	Code       string
+	Message    string
+	RetryAfter time.Duration
+	status     *hostStatusError
+}
+
+func (e *HostRateLimitError) Error() string {
+	if e == nil {
+		return ErrRateLimited.Error()
+	}
+	if e.status != nil {
+		return e.status.Error()
+	}
+	if strings.TrimSpace(e.Message) != "" {
+		return fmt.Sprintf("宿主返回错误 (%d): %s", e.StatusCode, strings.TrimSpace(e.Message))
+	}
+	return ErrRateLimited.Error()
+}
+
+func (e *HostRateLimitError) Unwrap() []error {
+	if e == nil {
+		return nil
+	}
+	if e.status == nil {
+		return []error{ErrRateLimited}
+	}
+	return []error{ErrRateLimited, e.status}
+}
+
+// IsRateLimited 判断错误是否表示宿主返回了 HTTP 429 限流拒绝（等价于 errors.Is(err, ErrRateLimited)）。
+func IsRateLimited(err error) bool {
+	return errors.Is(err, ErrRateLimited)
+}
+
+// RateLimitRetryAfter 从宿主 429 限流错误链中提取建议等待时长（优先 JSON retry_after，回退 HTTP Retry-After 头）。
+// 若错误不属于限流错误或未携带有效等待时长，返回 0。
+func RateLimitRetryAfter(err error) time.Duration {
+	if err == nil {
+		return 0
+	}
+	var rlErr *HostRateLimitError
+	if errors.As(err, &rlErr) && rlErr != nil && rlErr.RetryAfter > 0 {
+		return rlErr.RetryAfter
+	}
+	return 0
+}
+
+// IsHostStatus 判断错误链中是否包含宿主返回的指定 HTTP 状态码之一。
+// 当 err 为 nil 或未提供任何 codes 时返回 false。
+func IsHostStatus(err error, codes ...int) bool {
+	if err == nil || len(codes) == 0 {
+		return false
+	}
+	var stErr *hostStatusError
+	if !errors.As(err, &stErr) {
+		return false
+	}
+	for _, code := range codes {
+		if stErr.statusCode == code {
+			return true
+		}
+	}
+	return false
+}
 
 type hostStatusError struct {
 	statusCode int
@@ -84,13 +208,29 @@ func (e *hostStatusError) Error() string {
 
 // HostClient 封装插件通过 Unix Domain Socket + Scoped Token 访问宿主 /host/v1/* 受权能力的客户端。
 // 插件进程严禁直接连接 SQLite / PostgreSQL，必须经由本客户端调用受权 API。
+//
+// 超时契约：
+//   - 当调用方传入的 ctx 带有显式 Deadline 时，请求完全由 ctx Deadline 控制（可缩短亦可延长，不受默认预算截断）；
+//     手动/交互调用方如需按场景收紧或放宽单次调用超时，应显式传入带 Deadline 的 ctx；
+//   - 当调用方传入的 ctx 未设置 Deadline 时，常规 RPC 受 DefaultHostClientTimeout（默认 35s，可通过 SetTimeout 调整）保护；
+//     长耗时下载器操作（ListDownloaders、TransferTorrent、AddTorrent、ControlTorrents）受 DefaultLongOperationTimeout（默认 3m）保护；
+//     携带宿主侧超时预算的代理抓取 RPC（FetchSiteTorrent、SiteFetch、NetFetch、FetchRSSFeed）按请求 TimeoutSeconds/TimeoutSec
+//     与宿主超时上限对齐并预留 10s 流控/通信余量（其中 FetchSiteTorrent 未传 TimeoutSeconds 时默认保底 70s 覆盖宿主 60s 上限）；
+//     若通过 SetTimeout 设置了更大的默认超时，上述长耗时与代理抓取预算均同步取较大值而不会被截短；
+//   - 客户端超时错误保留底层 error chain，调用方可通过 errors.Is(err, context.DeadlineExceeded) 及 net.Error 的 Timeout()
+//     可靠识别客户端超时，并与宿主返回的结构化业务错误区分；
+//   - 客户端超时仅表示插件侧停止等待响应，不代表宿主侧已发往下载器的操作必然中止或回滚；涉及跨下载器转种或入种等写操作时，
+//     调用方应在超时后回查目标状态或按幂等逻辑收敛。
 type HostClient struct {
-	socketPath       string
-	token            string
-	transport        *http.Transport
-	httpClient       *http.Client
-	streamClient     *http.Client // 流式大文件读取专用客户端：不设固定整请求 Timeout，由调用方 ctx 全权控制
-	maxResponseBytes int64        // 可选单次 JSON 响应上限覆盖（<=0 时使用 DefaultMaxHostResponseBytes）
+	socketPath          string
+	token               string
+	transport           *http.Transport
+	httpClient          *http.Client
+	streamClient        *http.Client // 无整请求 Timeout 的共享连接池客户端：供流式读取与按 ctx deadline 控制的 RPC 复用
+	maxResponseBytes    int64        // 可选单次 JSON 响应上限覆盖（<=0 时使用 DefaultMaxHostResponseBytes）
+	defaultTimeoutNs    atomic.Int64 // 可选常规 RPC 默认超时覆盖（<=0 时使用 DefaultHostClientTimeout）
+	longOpTimeoutNs     atomic.Int64 // 包内测试覆盖长耗时默认超时用（<=0 时使用 DefaultLongOperationTimeout）
+	proxyFetchTimeoutNs atomic.Int64 // 包内测试覆盖代理抓取默认超时用（<=0 时按宿主超时上限与请求预算自动计算）
 }
 
 // NewHostClient 构造基于 Unix Domain Socket 的受权宿主客户端。
@@ -110,13 +250,104 @@ func NewHostClient(socketPath, token string) *HostClient {
 		transport:  transport,
 		httpClient: &http.Client{
 			Transport: transport,
-			Timeout:   35 * time.Second,
+			Timeout:   DefaultHostClientTimeout,
 		},
 		streamClient: &http.Client{
 			Transport: transport,
 			Timeout:   0,
 		},
 	}
+}
+
+// SetTimeout 设置常规宿主 RPC 在调用方 ctx 未指定 Deadline 时的默认超时；传入 <=0 时恢复 DefaultHostClientTimeout（35s）。
+// 当调用方传入的 ctx 已携带 Deadline 时，始终以 ctx 的 Deadline 为准（支持缩短或延长）。
+func (c *HostClient) SetTimeout(timeout time.Duration) {
+	if c == nil {
+		return
+	}
+	if timeout <= 0 {
+		c.defaultTimeoutNs.Store(0)
+		return
+	}
+	c.defaultTimeoutNs.Store(int64(timeout))
+}
+
+func (c *HostClient) effectiveTimeout() time.Duration {
+	if c != nil {
+		if ns := c.defaultTimeoutNs.Load(); ns > 0 {
+			return time.Duration(ns)
+		}
+	}
+	return DefaultHostClientTimeout
+}
+
+func (c *HostClient) effectiveLongOpTimeout() time.Duration {
+	longDefault := DefaultLongOperationTimeout
+	if c != nil {
+		if ns := c.longOpTimeoutNs.Load(); ns > 0 {
+			longDefault = time.Duration(ns)
+		}
+	}
+	if base := c.effectiveTimeout(); base > longDefault {
+		return base
+	}
+	return longDefault
+}
+
+func (c *HostClient) effectiveProxyFetchTimeout(requestedSec int, defaultHostBudget, maxHostBudget time.Duration) time.Duration {
+	if c != nil {
+		if ns := c.proxyFetchTimeoutNs.Load(); ns > 0 {
+			return time.Duration(ns)
+		}
+	}
+	base := c.effectiveTimeout()
+	hostBudget := defaultHostBudget
+	if requestedSec > 0 {
+		if maxHostBudget > 0 && int64(requestedSec) >= int64(maxHostBudget/time.Second) {
+			hostBudget = maxHostBudget
+		} else {
+			hostBudget = time.Duration(requestedSec) * time.Second
+		}
+	}
+	if maxHostBudget > 0 && hostBudget > maxHostBudget {
+		hostBudget = maxHostBudget
+	}
+	if hostBudget <= 0 {
+		return base
+	}
+	needed := hostBudget + hostRequestTimeoutMargin
+	if needed > base {
+		return needed
+	}
+	return base
+}
+
+func (c *HostClient) noTimeoutClient() *http.Client {
+	if c == nil {
+		return nil
+	}
+	if c.streamClient != nil {
+		return c.streamClient
+	}
+	if c.transport != nil {
+		return &http.Client{Transport: c.transport, Timeout: 0}
+	}
+	return c.httpClient
+}
+
+func (c *HostClient) requestClientAndContext(ctx context.Context, fallbackTimeout time.Duration) (*http.Client, context.Context, context.CancelFunc) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	cli := c.noTimeoutClient()
+	if _, hasDeadline := ctx.Deadline(); hasDeadline {
+		return cli, ctx, func() {}
+	}
+	if fallbackTimeout <= 0 {
+		fallbackTimeout = c.effectiveTimeout()
+	}
+	reqCtx, cancel := context.WithTimeout(ctx, fallbackTimeout)
+	return cli, reqCtx, cancel
 }
 
 // SetMaxResponseBytes 设置单次 JSON 响应体的读取上限（字节）；传入 <=0 时恢复默认 24 MiB。
@@ -138,16 +369,33 @@ func (c *HostClient) doJSON(ctx context.Context, method, path string, reqBody an
 	return c.doJSONWithHeaders(ctx, method, path, nil, reqBody, respOut)
 }
 
+func (c *HostClient) doJSONWithTimeout(ctx context.Context, fallbackTimeout time.Duration, method, path string, reqBody any, respOut any) error {
+	cli, reqCtx, cancel := c.requestClientAndContext(ctx, fallbackTimeout)
+	defer cancel()
+	return c.doJSONWithClient(reqCtx, cli, method, path, nil, reqBody, respOut)
+}
+
+func (c *HostClient) doJSONLong(ctx context.Context, method, path string, reqBody any, respOut any) error {
+	return c.doJSONWithTimeout(ctx, c.effectiveLongOpTimeout(), method, path, reqBody, respOut)
+}
+
 func (c *HostClient) doJSONWithHeaders(ctx context.Context, method, path string, headers map[string]string, reqBody any, respOut any) error {
-	return c.doJSONWithClient(ctx, c.httpClient, method, path, headers, reqBody, respOut)
+	cli, reqCtx, cancel := c.requestClientAndContext(ctx, c.effectiveTimeout())
+	defer cancel()
+	return c.doJSONWithClient(reqCtx, cli, method, path, headers, reqBody, respOut)
 }
 
 func (c *HostClient) doJSONWithClient(ctx context.Context, cli *http.Client, method, path string, headers map[string]string, reqBody any, respOut any) error {
 	if c == nil || c.socketPath == "" {
 		return errors.New("宿主客户端未初始化")
 	}
-	if cli == nil {
-		cli = c.httpClient
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if cli == nil || cli == c.httpClient {
+		var cancel context.CancelFunc
+		cli, ctx, cancel = c.requestClientAndContext(ctx, c.effectiveTimeout())
+		defer cancel()
 	}
 	var bodyReader io.Reader
 	if reqBody != nil {
@@ -189,11 +437,7 @@ func (c *HostClient) doJSONWithClient(ctx context.Context, cli *http.Client, met
 		return formatHostForbiddenError(resp, rawResp)
 	}
 	if resp.StatusCode >= 400 {
-		var apiErr APIResponse
-		if json.Unmarshal(rawResp, &apiErr) == nil && apiErr.Message != "" {
-			return &hostStatusError{statusCode: resp.StatusCode, message: apiErr.Message}
-		}
-		return &hostStatusError{statusCode: resp.StatusCode, message: strings.TrimSpace(string(rawResp))}
+		return formatHostStatusError(method, path, resp, rawResp)
 	}
 	if respOut == nil || len(rawResp) == 0 {
 		return nil
@@ -258,23 +502,81 @@ func (c *HostClient) ConfigSave(ctx context.Context, cfg map[string]any) error {
 // ---------------- 下载器受权能力 ----------------
 
 // ListDownloaders 采集所有 qBittorrent / Transmission 下载器快照。
+// 宿主按下载器串行采集状态与 tracker 信息，在多下载器或慢驱动场景下易超过常规 35s 预算；
+// 当 ctx 未设置 Deadline 时使用 DefaultLongOperationTimeout（3m，若 SetTimeout 更大则取较大值）；
+// 手动/交互调用方如需自定义收紧或放宽，请显式传入带 Deadline 的 ctx。
 func (c *HostClient) ListDownloaders(ctx context.Context) ([]DownloaderSnapshot, error) {
 	var out struct {
 		Downloaders []DownloaderSnapshot `json:"downloaders"`
 	}
-	if err := c.doJSON(ctx, http.MethodGet, "/host/v1/downloaders", nil, &out); err != nil {
+	if err := c.doJSONLong(ctx, http.MethodGet, "/host/v1/downloaders", nil, &out); err != nil {
 		return nil, err
 	}
 	return out.Downloaders, nil
 }
 
 // DeleteTorrent 请求宿主删除指定下载器的指定种子。
+//
+// 当 req.AddedOn 非 nil 时，会先探测宿主是否支持 HostFeatureDownloaderDeleteGuard：旧宿主会静默忽略未知的 added_on 字段
+// 并退化为 hash-only 删除，因此不支持时直接返回包装 ErrUnsupportedCapability 的错误且不发出删除请求（fail-closed）。
+// 代际不匹配不视为错误，返回 deleted=false 与具体原因。
 func (c *HostClient) DeleteTorrent(ctx context.Context, req DeleteTorrentRequest) (bool, string, error) {
+	if req.AddedOn != nil {
+		caps, err := c.GetHostCapabilities(ctx)
+		if err != nil {
+			return false, "", fmt.Errorf("探测宿主删种代际校验能力失败，已放弃删除: %w", err)
+		}
+		if !caps.HasFeature(HostFeatureDownloaderDeleteGuard) {
+			return false, "", fmt.Errorf("%w: 宿主不支持 %s，已放弃删除", ErrUnsupportedCapability, HostFeatureDownloaderDeleteGuard)
+		}
+	}
 	var out DeleteTorrentResponse
 	if err := c.doJSON(ctx, http.MethodPost, "/host/v1/downloaders/delete", req, &out); err != nil {
 		return false, "", err
 	}
 	return out.Deleted, out.Message, nil
+}
+
+// ControlTorrents 请求宿主对指定下载器的种子批量执行 start/stop/recheck/reannounce 操作（需 downloader:write）。
+// 当 ctx 未设置 Deadline 时使用 DefaultLongOperationTimeout（3m）；传入带 Deadline 的 ctx 时以 ctx 为准。
+// 注意：若返回客户端超时（errors.Is(err, context.DeadlineExceeded)），宿主侧下载器操作仍可能在后台继续完成。
+func (c *HostClient) ControlTorrents(ctx context.Context, req ControlTorrentsRequest) (*ControlTorrentsResponse, error) {
+	var out ControlTorrentsResponse
+	if err := c.doJSONLong(ctx, http.MethodPost, "/host/v1/downloaders/control", req, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SetTorrentTags 请求宿主批量更新指定种子的标签与/或分类（需 downloader:write）。
+func (c *HostClient) SetTorrentTags(ctx context.Context, req SetTorrentTagsRequest) (*SetTorrentTagsResponse, error) {
+	var out SetTorrentTagsResponse
+	if err := c.doJSON(ctx, http.MethodPost, "/host/v1/downloaders/tags", req, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// AddTorrent 请求宿主向指定下载器添加种子（torrent_base64 / magnet / url 三选一，需 downloader:write）。
+// 当 ctx 未设置 Deadline 时使用 DefaultLongOperationTimeout（3m）；传入带 Deadline 的 ctx 时以 ctx 为准。
+// 注意：若返回客户端超时（errors.Is(err, context.DeadlineExceeded)），宿主侧加种仍可能在后台成功，调用方应通过下载器状态确认。
+func (c *HostClient) AddTorrent(ctx context.Context, req AddTorrentRequest) (*AddTorrentResponse, error) {
+	var out AddTorrentResponse
+	if err := c.doJSONLong(ctx, http.MethodPost, "/host/v1/downloaders/add", req, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// TransferTorrent 请求宿主在进程内部将源下载器种子安全转种至目标下载器（原始 .torrent 绝不出宿主，需 downloader:write）。
+// 当 ctx 未设置 Deadline 时使用 DefaultLongOperationTimeout（3m）；传入带 Deadline 的 ctx 时以 ctx 为准。
+// 注意：若返回客户端超时（errors.Is(err, context.DeadlineExceeded)），宿主侧转种仍可能在后台继续完成，调用方应回查目标下载器状态避免重复处理或误判失败。
+func (c *HostClient) TransferTorrent(ctx context.Context, req TransferTorrentRequest) (*TransferTorrentResponse, error) {
+	var out TransferTorrentResponse
+	if err := c.doJSONLong(ctx, http.MethodPost, "/host/v1/downloaders/transfer", req, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
 }
 
 // ---------------- 整理与上云安全锁 / 游标历史 ----------------
@@ -494,11 +796,29 @@ func (c *HostClient) DeleteMPUser(ctx context.Context, username string) error {
 
 // ---------------- 订阅受权能力 ----------------
 
-// ListSubscribes 查询全部或指定用户的订阅列表。
+// ListSubscribes 查询全部或指定用户的活跃订阅列表（默认仅返回 N/R/H 状态，不含暂停 S 与待定 P）。
+// 如需同时包含暂停（S）和待定（P）状态的全部未归档订阅，请使用 ListAllSubscribes。
 func (c *HostClient) ListSubscribes(ctx context.Context, username string) ([]SubscribeItem, error) {
-	path := "/host/v1/subscribes"
+	return c.listSubscribes(ctx, username, false)
+}
+
+// ListAllSubscribes 查询全部或指定用户的全部未归档订阅列表（包含 N/R/H/S/P，含暂停与待定状态；需 subscribe:read 权限）。
+// 向宿主发送 GET /host/v1/subscribes?include_inactive=true（若指定 username 则同时携带 username 查询参数）。
+func (c *HostClient) ListAllSubscribes(ctx context.Context, username string) ([]SubscribeItem, error) {
+	return c.listSubscribes(ctx, username, true)
+}
+
+func (c *HostClient) listSubscribes(ctx context.Context, username string, includeInactive bool) ([]SubscribeItem, error) {
+	q := url.Values{}
 	if username != "" {
-		path += "?username=" + url.QueryEscape(username)
+		q.Set("username", username)
+	}
+	if includeInactive {
+		q.Set("include_inactive", "true")
+	}
+	path := "/host/v1/subscribes"
+	if enc := q.Encode(); enc != "" {
+		path += "?" + enc
 	}
 	var out struct {
 		Items []SubscribeItem `json:"items"`
@@ -664,7 +984,7 @@ func (c *HostClient) ReadStorageStream(ctx context.Context, storage, filePath, p
 	if resp.StatusCode >= 400 {
 		raw, _ := io.ReadAll(io.LimitReader(resp.Body, 8192))
 		resp.Body.Close()
-		return nil, fmt.Errorf("宿主返回错误 (%d): %s", resp.StatusCode, strings.TrimSpace(string(raw)))
+		return nil, formatHostStatusError(http.MethodGet, "/host/v1/storage/read", resp, raw)
 	}
 	return resp, nil
 }
@@ -715,7 +1035,10 @@ func (c *HostClient) WriteStorageFile(ctx context.Context, target, storage, dest
 		return nil, err
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://plugin-host/host/v1/storage/write", bytes.NewReader(buf.Bytes()))
+	cli, reqCtx, cancel := c.requestClientAndContext(ctx, c.effectiveTimeout())
+	defer cancel()
+
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodPost, "http://plugin-host/host/v1/storage/write", bytes.NewReader(buf.Bytes()))
 	if err != nil {
 		return nil, err
 	}
@@ -723,7 +1046,7 @@ func (c *HostClient) WriteStorageFile(ctx context.Context, target, storage, dest
 	req.Header.Set(HeaderMPPluginToken, c.token)
 	req.Header.Set("Content-Type", mw.FormDataContentType())
 
-	resp, err := c.httpClient.Do(req)
+	resp, err := cli.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("调用宿主 POST /host/v1/storage/write 失败: %w", err)
 	}
@@ -737,11 +1060,7 @@ func (c *HostClient) WriteStorageFile(ctx context.Context, target, storage, dest
 		return nil, formatHostForbiddenError(resp, rawResp)
 	}
 	if resp.StatusCode >= 400 {
-		var apiErr APIResponse
-		if json.Unmarshal(rawResp, &apiErr) == nil && apiErr.Message != "" {
-			return nil, fmt.Errorf("宿主返回错误 (%d): %s", resp.StatusCode, apiErr.Message)
-		}
-		return nil, fmt.Errorf("宿主返回错误 (%d): %s", resp.StatusCode, strings.TrimSpace(string(rawResp)))
+		return nil, formatHostStatusError(http.MethodPost, "/host/v1/storage/write", resp, rawResp)
 	}
 	var out StorageWriteResponse
 	if err := json.Unmarshal(rawResp, &out); err != nil {
@@ -836,11 +1155,35 @@ func (c *HostClient) ListSites(ctx context.Context) ([]SiteSummary, error) {
 }
 
 // SiteFetch 请求宿主代表指定站点发起受控 HTTP GET/POST 请求（按 target=web|api 自动注入站点 Cookie 或 API Key、UA 与代理，严格同源/路径边界与 SSRF 校验，凭据永不出宿主）。
+// 当 ctx 未设置 Deadline 时，按 req.TimeoutSeconds（未传则按宿主 30s 上限，兼容站点自定义超时与流控等待）预留 10s 余量（默认 40s，且不低于 SetTimeout）；
+// 手动/交互调用方如需自定义收紧或放宽，请显式传入带 Deadline 的 ctx。
 func (c *HostClient) SiteFetch(ctx context.Context, req SiteFetchRequest) (*SiteFetchResponse, error) {
 	var out SiteFetchResponse
-	if err := c.doJSON(ctx, http.MethodPost, "/host/v1/sites/fetch", req, &out); err != nil {
+	fallbackTimeout := c.effectiveProxyFetchTimeout(req.TimeoutSeconds, siteFetchHostMaxTimeout, siteFetchHostMaxTimeout)
+	if err := c.doJSONWithTimeout(ctx, fallbackTimeout, http.MethodPost, "/host/v1/sites/fetch", req, &out); err != nil {
 		return nil, err
 	}
+	return &out, nil
+}
+
+// FetchSiteTorrent 请求宿主代表指定站点安全抓取并校验 .torrent 文件（复用站点 Schema、API 换票、RSS 密钥、Cookie/Passkey 与代理配置，凭据与临时链接永不出宿主）。
+// 返回的 SiteFetchTorrentResponse.Data 已自动完成 Base64 解码，可直接获取完整无损的 .torrent 原始字节。
+// 当 ctx 未设置 Deadline 时，按 req.TimeoutSeconds（封顶宿主 60s 上限；未传时按宿主 60s 上限对齐以兼容站点配置超时）预留 10s 通信/流控余量（默认 70s，且不低于 SetTimeout）；
+// 手动/交互调用方如需自定义收紧或放宽，请显式传入带 Deadline 的 ctx。
+func (c *HostClient) FetchSiteTorrent(ctx context.Context, req SiteFetchTorrentRequest) (*SiteFetchTorrentResponse, error) {
+	var out SiteFetchTorrentResponse
+	fallbackTimeout := c.effectiveProxyFetchTimeout(req.TimeoutSeconds, siteFetchTorrentHostMaxTimeout, siteFetchTorrentHostMaxTimeout)
+	if err := c.doJSONWithTimeout(ctx, fallbackTimeout, http.MethodPost, "/host/v1/sites/fetch-torrent", req, &out); err != nil {
+		return nil, err
+	}
+	if strings.TrimSpace(out.DataBase64) == "" {
+		return nil, errors.New("宿主返回的种子响应缺少有效 data_base64 内容")
+	}
+	decoded, err := base64.StdEncoding.DecodeString(out.DataBase64)
+	if err != nil {
+		return nil, fmt.Errorf("解码宿主返回的种子 Base64 内容失败: %w", err)
+	}
+	out.Data = decoded
 	return &out, nil
 }
 
@@ -876,23 +1219,12 @@ func (c *HostClient) MatchTMDBMetadata(ctx context.Context, req TMDBMatchRequest
 }
 
 // FetchRSSFeed 通过宿主网络客户端（可选复用系统 PROXY_HOST，凭据永不出宿主）抓取 RSS XML 内容。
+// 当 ctx 未设置 Deadline 时，按 req.TimeoutSec（默认 60s，宿主上限 240s）预留 10s 余量（默认 70s、上限 250s，且不低于 SetTimeout）；
+// 手动/交互调用方如需自定义收紧或放宽，请显式传入带 Deadline 的 ctx。
 func (c *HostClient) FetchRSSFeed(ctx context.Context, req RSSFetchRequest) (*RSSFetchResponse, error) {
-	timeoutSec := req.TimeoutSec
-	if timeoutSec <= 0 {
-		timeoutSec = 60
-	}
-	if timeoutSec > 240 {
-		timeoutSec = 240
-	}
-	cli := c.httpClient
-	if c != nil && c.transport != nil {
-		cli = &http.Client{
-			Transport: c.transport,
-			Timeout:   time.Duration(timeoutSec+10) * time.Second,
-		}
-	}
 	var out RSSFetchResponse
-	if err := c.doJSONWithClient(ctx, cli, http.MethodPost, "/host/v1/metadata/rss-fetch", nil, req, &out); err != nil {
+	fallbackTimeout := c.effectiveProxyFetchTimeout(req.TimeoutSec, rssFetchHostDefaultTimeout, rssFetchHostMaxTimeout)
+	if err := c.doJSONWithTimeout(ctx, fallbackTimeout, http.MethodPost, "/host/v1/metadata/rss-fetch", req, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -928,6 +1260,44 @@ func (c *HostClient) RemoveSubscribes(ctx context.Context, ids []int64) (*Remove
 	return &out, nil
 }
 
+// RefreshSubscribeProgress 请求宿主重算指定订阅的缺集与完成进度（需 subscribe:write 权限）。
+func (c *HostClient) RefreshSubscribeProgress(ctx context.Context, subscribeID int64) (*SubscribeMutationResponse, error) {
+	var out SubscribeMutationResponse
+	if err := c.doJSON(ctx, http.MethodPost, "/host/v1/subscribes/refresh-progress", RefreshSubscribeProgressRequest{
+		SubscribeID: subscribeID,
+	}, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// BackfillSubscribeEpisodes 请求宿主受控回填指定订阅的已入库集数并重算缺集进度（需 subscribe:write 权限）。
+func (c *HostClient) BackfillSubscribeEpisodes(ctx context.Context, req BackfillSubscribeEpisodesRequest) (*SubscribeMutationResponse, error) {
+	var out SubscribeMutationResponse
+	if err := c.doJSON(ctx, http.MethodPost, "/host/v1/subscribes/backfill-episodes", req, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// RollbackSubscribeEpisodes 请求宿主受控回退指定订阅的已完成集数、同步清理受影响集洗版态并重算缺集进度（需 subscribe:write 权限）。
+func (c *HostClient) RollbackSubscribeEpisodes(ctx context.Context, req RollbackSubscribeEpisodesRequest) (*RollbackSubscribeEpisodesResponse, error) {
+	var out RollbackSubscribeEpisodesResponse
+	if err := c.doJSON(ctx, http.MethodPost, "/host/v1/subscribes/rollback-episodes", req, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// MutateSubscribeBestVersion 请求宿主执行受控洗版达标（mark_satisfied）或优先级回滚（rollback）动作（需 subscribe:write 权限）。
+func (c *HostClient) MutateSubscribeBestVersion(ctx context.Context, req MutateSubscribeBestVersionRequest) (*SubscribeMutationResponse, error) {
+	var out SubscribeMutationResponse
+	if err := c.doJSON(ctx, http.MethodPost, "/host/v1/subscribes/best-version", req, &out); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // CheckMediaLibraryExists 查询指定电影或剧集季在媒体库中的存在与完整度。
 func (c *HostClient) CheckMediaLibraryExists(ctx context.Context, req MediaLibraryExistsRequest) (*MediaLibraryExistsResponse, error) {
 	var out MediaLibraryExistsResponse
@@ -955,10 +1325,13 @@ func (c *HostClient) SearchMedia(ctx context.Context, req MediaSearchRequest) (*
 	return &out, nil
 }
 
-// NetFetch 委托宿主代发受 SSRF 防护保护的外网 HTTP GET/POST 请求（可选走宿主全局代理，代理凭据永不出宿主）。
+// NetFetch 委托宿主代发受 SSRF 防护保护的外网 HTTP GET/POST 请求（可选走宿主全局代理，代理凭据永不出宿主，不携带站点 Cookie；需要 net:fetch 权限）。
+// 当 ctx 未设置 Deadline 时，按 req.TimeoutSeconds（宿主默认 18s、上限 30s）预留 10s 余量并与默认超时取较大值（35s~40s，且不低于 SetTimeout）；
+// 手动/交互调用方如需自定义收紧或放宽，请显式传入带 Deadline 的 ctx。
 func (c *HostClient) NetFetch(ctx context.Context, req NetFetchRequest) (*NetFetchResponse, error) {
 	var out NetFetchResponse
-	if err := c.doJSON(ctx, http.MethodPost, "/host/v1/net/fetch", req, &out); err != nil {
+	fallbackTimeout := c.effectiveProxyFetchTimeout(req.TimeoutSeconds, netFetchHostDefaultTimeout, netFetchHostMaxTimeout)
+	if err := c.doJSONWithTimeout(ctx, fallbackTimeout, http.MethodPost, "/host/v1/net/fetch", req, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -1037,14 +1410,10 @@ func (c *HostClient) ResolveLibraryArtwork(ctx context.Context, req ResolveLibra
 // ---------------- 宿主运行时能力探测（免提高 min_core_version 优雅降级） ----------------
 
 // GetHostCapabilities 查询宿主当前版本、协议版本、已启用的特性清单与当前插件已获授权权限。
-// 对不支持该端点的老版本宿主（HTTP 404/501），返回包装了 ErrUnsupportedCapability 的错误。
+// 对不支持该端点的老版本宿主（HTTP 404/405/501），返回同时包装 ErrUnsupportedCapability 与底层宿主状态码的错误。
 func (c *HostClient) GetHostCapabilities(ctx context.Context) (*HostCapabilitiesResponse, error) {
 	var out HostCapabilitiesResponse
 	if err := c.doJSON(ctx, http.MethodGet, "/host/v1/capabilities", nil, &out); err != nil {
-		var stErr *hostStatusError
-		if errors.As(err, &stErr) && (stErr.statusCode == http.StatusNotFound || stErr.statusCode == http.StatusNotImplemented) {
-			return nil, fmt.Errorf("%w: %v", ErrUnsupportedCapability, err)
-		}
 		return nil, err
 	}
 	if out.Features == nil {

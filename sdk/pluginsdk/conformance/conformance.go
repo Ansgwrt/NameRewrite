@@ -164,6 +164,8 @@ func Run(ctx context.Context, pluginDir string, opts Options) (*Report, error) {
 		pluginsdk.HostFeatureSiteFetchAPI,
 		pluginsdk.HostFeatureStorageBridge,
 		pluginsdk.HostFeatureSubscribeControl,
+		pluginsdk.HostFeatureSubscribeMutation,
+		pluginsdk.HostFeatureSubscribeRollbackEpisodes,
 		pluginsdk.HostFeatureSubscribeSkipNotify,
 		pluginsdk.HostFeatureEpisodeRemapHook,
 		pluginsdk.HostFeatureTransferRenameHook,

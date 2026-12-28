@@ -3,6 +3,7 @@ package pluginsdk
 import (
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -47,6 +48,7 @@ const (
 	PermMediaServerRead  = "mediaserver:read"
 	PermMediaServerWrite = "mediaserver:write"
 	PermTransferRead     = "transfer:read"
+	PermTransferWrite    = "transfer:write"
 	PermNotifyRead       = "notify:read"
 	PermNotifySend       = "notify:send"
 	PermSubscribeRead    = "subscribe:read"
@@ -58,8 +60,10 @@ const (
 	// Plugin API v1 新增海拉鲁级能力权限
 	PermStorageRead    = "storage:read"
 	PermStorageWrite   = "storage:write"
+	PermStorageDelete  = "storage:delete"
 	PermMediaRecognize = "media:recognize"
 	PermMetadataRead   = "metadata:read"
+	PermNetFetch       = "net:fetch"
 	PermSiteRead       = "site:read"
 	PermSiteFetch      = "site:fetch"
 	PermUIESM          = "ui:esm"
@@ -75,11 +79,18 @@ func PluginCallPermission(targetPluginID string) string {
 
 // 标准 Hook 名称常量。
 const (
-	HookAuthIntercept      = "auth.intercept"
-	HookSubscribeIntercept = "subscribe.intercept"
-	HookMessageAction      = "message.action"
-	HookTransferRename     = "transfer.rename"
-	HookEpisodeRemap       = "episode.remap"
+	HookAuthIntercept            = "auth.intercept"
+	HookSubscribeIntercept       = "subscribe.intercept"
+	HookMessageAction            = "message.action"
+	HookTransferRename           = "transfer.rename"
+	HookEpisodeRemap             = "episode.remap"
+	HookSubscribeCompletionCheck = "subscribe.completion_check"
+	HookSubscribeEpisodesRefresh = "subscribe.episodes_refresh"
+	HookResourceSelection        = "resource.selection"
+	HookResourceSubmit           = "resource.submit"
+	HookResourceDownload         = "resource.download"
+	HookTransferIntercept        = "transfer.intercept"
+	HookPluginDataReset          = "plugin.data.reset"
 )
 
 // 前端渲染模式常量。
@@ -121,7 +132,8 @@ var (
 		{Permission: PermDownloaderWrite, Label: "操作下载器（含删种）", RiskLevel: RiskLevelHigh, HighRisk: true, Description: "高危：可向下载器发起删除种子甚至删除源文件的不可逆操作。"},
 		{Permission: PermMediaServerRead, Label: "读取媒体服信息", RiskLevel: RiskLevelLow, Description: "读取 Emby / Jellyfin / Plex 媒体库及用户只读摘要（不暴露 API Key）。"},
 		{Permission: PermMediaServerWrite, Label: "修改媒体服与触发刷新", RiskLevel: RiskLevelMedium, Description: "可触发媒体库局部/全局刷新或管理媒体服用户策略（API Key 留在宿主）。"},
-		{Permission: PermTransferRead, Label: "读取整理历史与安全索引", RiskLevel: RiskLevelLow, Description: "按游标读取媒体整理历史记录及 115 上云安全锁状态。"},
+		{Permission: PermTransferRead, Label: "读取整理历史与安全索引", RiskLevel: RiskLevelLow, Description: "按游标或过滤条件读取媒体整理历史记录及 115 上云安全锁状态。"},
+		{Permission: PermTransferWrite, Label: "删除整理历史记录", RiskLevel: RiskLevelHigh, HighRisk: true, Description: "高危：可删除整理历史记录；如需联动删除源或目标文件，还必须同时获得 storage:delete 权限。"},
 		{Permission: PermNotifyRead, Label: "读取系统通知事件", RiskLevel: RiskLevelMedium, Description: "订阅宿主发出的 notice.message 系统通知内容（含通知标题、正文与接收用户标识）。"},
 		{Permission: PermNotifySend, Label: "发送与编辑系统通知", RiskLevel: RiskLevelMedium, Description: "通过宿主已配置的通知渠道发送或原地编辑消息卡片。"},
 		{Permission: PermSubscribeRead, Label: "读取订阅列表", RiskLevel: RiskLevelLow, Description: "查询系统或用户的影视订阅列表。"},
@@ -131,19 +143,28 @@ var (
 		{Permission: PermEventEmit, Label: "发布系统事件", RiskLevel: RiskLevelMedium, Description: "向宿主内部事件总线广播标准业务事件。"},
 		{Permission: PermStorageRead, Label: "读取媒体库与存储文件", RiskLevel: RiskLevelLow, Description: "列出已配置媒体库根目录下的文件，并支持流式 Range 读取或 115 短时流（不暴露凭据）。"},
 		{Permission: PermStorageWrite, Label: "写入媒体库附属文件", RiskLevel: RiskLevelHigh, HighRisk: true, Description: "高危：可在已配置媒体库根目录内写入字幕、封面与 NFO（白名单扩展名且 ≤ 20MB）。"},
+		{Permission: PermStorageDelete, Label: "删除已授权存储文件与目录", RiskLevel: RiskLevelHigh, HighRisk: true, Description: "高危：可在宿主已授权下载/媒体/转移根目录内执行受控文件或目录删除，或随整理记录联动删除源/目标文件（独立高危权限，绝不默认授予也不由 storage:write 隐式包含）。"},
 		{Permission: PermMediaRecognize, Label: "调用媒体名称识别", RiskLevel: RiskLevelLow, Description: "调用宿主 NeoLex v2 媒体解析引擎识别文件名与路径。"},
 		{Permission: PermMetadataRead, Label: "查询元数据缓存", RiskLevel: RiskLevelLow, Description: "复用宿主 TMDB 缓存与代理查询影视元数据（不暴露 API Key）。"},
+		{Permission: PermNetFetch, Label: "外发公网 HTTP 请求", RiskLevel: RiskLevelMedium, Description: "通过宿主受 SSRF 保护的外网代发网关向公网地址发起 HTTP 请求（支持自定义方法、请求头与请求体，不携带站点 Cookie）。"},
 		{Permission: PermSiteRead, Label: "读取站点脱敏列表", RiskLevel: RiskLevelLow, Description: "读取站点 ID、名称、域名、协议架构、启用态与凭据配置布尔状态（严禁包含 Cookie、UA、API Key、Token 或代理凭据明文）。"},
 		{Permission: PermSiteFetch, Label: "代表站点发起受控请求", RiskLevel: RiskLevelHigh, HighRisk: true, Description: "高危：允许宿主代为向已配置站点域名或可信站点 API 发起 HTTP 请求并自动注入站点 Cookie/API Key 与代理（凭据永不出宿主，严格限制同源与 SSRF 防护）。"},
 		{Permission: PermUIESM, Label: "加载自定义前端界面", RiskLevel: RiskLevelHigh, HighRisk: true, Description: "高危：在插件页加载自定义前端代码（official/verified 走 Shadow DOM，community 走无同源权限 sandbox iframe）。"},
 	}
 	knownPerms      map[string]PermissionRiskInfo
-	knownHooks      = map[string]struct{}{
-		HookAuthIntercept:      {},
-		HookSubscribeIntercept: {},
-		HookMessageAction:      {},
-		HookTransferRename:     {},
-		HookEpisodeRemap:       {},
+	knownHooks = map[string]struct{}{
+		HookAuthIntercept:            {},
+		HookSubscribeIntercept:       {},
+		HookMessageAction:            {},
+		HookTransferRename:           {},
+		HookEpisodeRemap:             {},
+		HookSubscribeCompletionCheck: {},
+		HookSubscribeEpisodesRefresh: {},
+		HookResourceSelection:        {},
+		HookResourceSubmit:           {},
+		HookResourceDownload:         {},
+		HookTransferIntercept:        {},
+		HookPluginDataReset:          {},
 	}
 )
 
@@ -329,8 +350,10 @@ type Manifest struct {
 	Binary           string               `yaml:"binary" json:"binary"`
 	Permissions      []string             `yaml:"permissions,omitempty" json:"permissions,omitempty"`
 	Hooks            []string             `yaml:"hooks,omitempty" json:"hooks,omitempty"`
-	Events           []string             `yaml:"events,omitempty" json:"events,omitempty"`
-	HTTPProxy        HTTPProxySpec        `yaml:"http_proxy,omitempty" json:"http_proxy"`
+	Events           []string               `yaml:"events,omitempty" json:"events,omitempty"`
+	Commands         []PluginCommandSpec    `yaml:"commands,omitempty" json:"commands,omitempty"`
+	NoticeTypes      []PluginNoticeTypeSpec `yaml:"notice_types,omitempty" json:"notice_types,omitempty"`
+	HTTPProxy        HTTPProxySpec          `yaml:"http_proxy,omitempty" json:"http_proxy"`
 	Exports          []string             `yaml:"exports,omitempty" json:"exports,omitempty"`
 	WorkflowActions  []WorkflowActionSpec `yaml:"workflow_actions,omitempty" json:"workflow_actions,omitempty"`
 	MCPTools         []MCPToolSpec        `yaml:"mcp_tools,omitempty" json:"mcp_tools,omitempty"`
@@ -382,6 +405,9 @@ func (m *Manifest) Normalize() {
 	m.MinCoreVersion = strings.TrimSpace(m.MinCoreVersion)
 	m.MaxCoreVersion = strings.TrimSpace(m.MaxCoreVersion)
 	m.Binary = strings.TrimSpace(m.Binary)
+	if m.Binary != "" && !strings.Contains(m.Binary, "..") && !strings.HasPrefix(m.Binary, "/") && !filepath.IsAbs(m.Binary) && !strings.ContainsAny(m.Binary, "\x00\\") {
+		m.Binary = path.Clean(m.Binary)
+	}
 
 	m.UI.Mode = strings.ToLower(strings.TrimSpace(m.UI.Mode))
 	if m.UI.Mode == "" {
@@ -456,6 +482,48 @@ func (m *Manifest) Normalize() {
 	m.Events = dedupStrings(m.Events)
 	m.Requires.Binaries = dedupStrings(m.Requires.Binaries)
 
+	// 规范化插件命令声明
+	for i := range m.Commands {
+		cmd := strings.ToLower(strings.TrimSpace(m.Commands[i].Cmd))
+		if cmd != "" && !strings.HasPrefix(cmd, "/") {
+			cmd = "/" + cmd
+		}
+		m.Commands[i].Cmd = cmd
+		m.Commands[i].Action = strings.TrimSpace(m.Commands[i].Action)
+		if m.Commands[i].Action == "" && cmd != "" {
+			m.Commands[i].Action = strings.TrimPrefix(cmd, "/")
+		}
+		m.Commands[i].Title = strings.TrimSpace(m.Commands[i].Title)
+		m.Commands[i].Desc = strings.TrimSpace(m.Commands[i].Desc)
+		if m.Commands[i].Title == "" && m.Commands[i].Desc != "" {
+			m.Commands[i].Title = m.Commands[i].Desc
+		}
+		if m.Commands[i].Desc == "" && m.Commands[i].Title != "" {
+			m.Commands[i].Desc = m.Commands[i].Title
+		}
+		m.Commands[i].Category = strings.TrimSpace(m.Commands[i].Category)
+	}
+
+	// 规范化插件自定义通知类型声明
+	for i := range m.NoticeTypes {
+		m.NoticeTypes[i].Type = strings.TrimSpace(m.NoticeTypes[i].Type)
+		m.NoticeTypes[i].Name = strings.TrimSpace(m.NoticeTypes[i].Name)
+		if m.NoticeTypes[i].Name == "" {
+			m.NoticeTypes[i].Name = m.NoticeTypes[i].Type
+		}
+		m.NoticeTypes[i].Description = strings.TrimSpace(m.NoticeTypes[i].Description)
+		for j := range m.NoticeTypes[i].Variables {
+			m.NoticeTypes[i].Variables[j].Name = strings.TrimSpace(m.NoticeTypes[i].Variables[j].Name)
+			m.NoticeTypes[i].Variables[j].Description = strings.TrimSpace(m.NoticeTypes[i].Variables[j].Description)
+		}
+		if m.NoticeTypes[i].Sample != nil && m.NoticeTypes[i].Sample.Content != nil {
+			pol := strings.ToLower(strings.TrimSpace(m.NoticeTypes[i].Sample.Content.ImagePolicy))
+			if pol != "" {
+				m.NoticeTypes[i].Sample.Content.ImagePolicy = pol
+			}
+		}
+	}
+
 	if len(m.Exports) > 0 {
 		cleaned := make([]string, 0, len(m.Exports))
 		for _, exp := range m.Exports {
@@ -503,7 +571,7 @@ func (m *Manifest) Validate() error {
 			return fmt.Errorf("插件 %s 的 min_core_version (%s) 大于 max_core_version (%s)", m.ID, m.MinCoreVersion, m.MaxCoreVersion)
 		}
 	}
-	if m.Binary == "" {
+	if m.Binary == "" || m.Binary == "." {
 		return fmt.Errorf("插件 %s 缺少 binary 字段", m.ID)
 	}
 	if strings.Contains(m.Binary, "..") || filepath.IsAbs(m.Binary) || strings.ContainsAny(m.Binary, "\x00\\") {
@@ -523,6 +591,54 @@ func (m *Manifest) Validate() error {
 	for _, ev := range m.Events {
 		if !IsKnownPluginEvent(ev) {
 			return fmt.Errorf("插件 %s 声明了未知订阅事件: %q", m.ID, ev)
+		}
+	}
+
+	// 插件命令注册校验：合法格式、拒绝覆盖内置保留命令、拒绝同插件重名碰撞
+	seenCmds := make(map[string]struct{}, len(m.Commands))
+	for _, cmd := range m.Commands {
+		normCmd, err := NormalizePluginCommand(cmd.Cmd)
+		if err != nil {
+			return fmt.Errorf("插件 %s 声明了非法 commands.cmd: %w", m.ID, err)
+		}
+		if _, dup := seenCmds[normCmd]; dup {
+			return fmt.Errorf("插件 %s 存在重复的 commands.cmd: %q", m.ID, normCmd)
+		}
+		seenCmds[normCmd] = struct{}{}
+	}
+
+	// 插件自定义通知类型校验：合法标识、拒绝覆盖内置类型、拒绝同插件重名、校验变量名与示例外链协议
+	seenNoticeTypes := make(map[string]struct{}, len(m.NoticeTypes))
+	for _, nt := range m.NoticeTypes {
+		if !IsValidPluginNoticeShortType(nt.Type) {
+			return fmt.Errorf("插件 %s 声明了非法或保留的 notice_types.type: %q", m.ID, nt.Type)
+		}
+		normKey := strings.ToLower(nt.Type)
+		if _, dup := seenNoticeTypes[normKey]; dup {
+			return fmt.Errorf("插件 %s 存在重复的 notice_types.type: %q", m.ID, nt.Type)
+		}
+		seenNoticeTypes[normKey] = struct{}{}
+		seenVars := make(map[string]struct{}, len(nt.Variables))
+		for _, v := range nt.Variables {
+			if !validNoticeVarNameRe.MatchString(v.Name) {
+				return fmt.Errorf("插件 %s 的通知类型 %s 包含非法变量名: %q", m.ID, nt.Type, v.Name)
+			}
+			if _, dup := seenVars[v.Name]; dup {
+				return fmt.Errorf("插件 %s 的通知类型 %s 存在重复变量名: %q", m.ID, nt.Type, v.Name)
+			}
+			seenVars[v.Name] = struct{}{}
+		}
+		if nt.Sample != nil && nt.Sample.Content != nil {
+			switch pol := nt.Sample.Content.ImagePolicy; pol {
+			case "", NotificationImagePolicyAuto, NotificationImagePolicyOmit, NotificationImagePolicyPrefer:
+			default:
+				return fmt.Errorf("插件 %s 的通知类型 %s 示例包含无效 image_policy: %q", m.ID, nt.Type, pol)
+			}
+			for _, lk := range nt.Sample.Content.Links {
+				if strings.TrimSpace(lk.URL) != "" && !IsSafeNotificationURL(lk.URL) {
+					return fmt.Errorf("插件 %s 的通知类型 %s 示例包含不安全链接协议: %q", m.ID, nt.Type, lk.URL)
+				}
+			}
 		}
 	}
 
