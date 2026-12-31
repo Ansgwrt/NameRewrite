@@ -5,6 +5,7 @@
 /release/
 /dist/
 /out/
+/stage/
 *.tar.gz
 *.zip
 
