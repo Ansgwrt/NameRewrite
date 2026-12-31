@@ -10,7 +10,7 @@
       引入 bridge.js 后会自动发送 ready、挂 ResizeObserver 上报高度、同步主题，
       并暴露 window.mpPluginBridge（fetch / signUrl / toast / navigate / getTheme / onThemeChange）。
     -->
-    <script src="/api/v1/plugin/bridge.js"></script>
+    <script src="/api/v1/plugin/bridge.js?v=1.1.17"></script>
     <!-- 与 manifest.ui.esm_css 指向同一份构建产物；iframe 内没有宿主注入，这里显式引用 -->
     <link rel="stylesheet" href="./dist/style.css" />
     <!-- 底色与文字色由 style.css 的 html/body 规则负责；
@@ -26,25 +26,57 @@
     <script type="module">
       import { mount } from './dist/index.mjs'
 
-      const root = document.getElementById('nr-root')
-      const bridge = window.mpPluginBridge || null
+      /* ── 握手时序（必须保留，改动前先读这段）───────────────────────────────
+       * 1. bridge.js 是解析期执行的经典脚本，它的 ready 握手挂在 DOMContentLoaded。
+       * 2. type=module 脚本在 DOMContentLoaded 之前执行。
+       * 3. 自宿主 v1.0.17 起，hostBridge 对每条能力请求都有硬门禁：
+       *      if (!handshakeCompleted || boundSource !== currentWin) return
+       *    握手前的请求被静默丢弃 —— 不回包、不报错、服务端零日志，
+       *    面板表现为「加载失败 / 规则 undefined」。
+       *
+       * 所以在 mount 之前必须确认握手已完成。可靠做法是先走一次真实的桥往返
+       * （getTheme 只有宿主回到 response 才会 resolve，而宿主回包本身要求
+       * handshakeCompleted 为真），并加超时兜底，避免极端情况下永远不挂载。
+       * ─────────────────────────────────────────────────────────────────── */
+      const HANDSHAKE_TIMEOUT_MS = 1500
 
-      if (!bridge) {
-        // 宿主过旧、bridge.js 未注入：给出可诊断提示，而不是空白面板
-        root.innerHTML =
-          '<p style="padding:16px;color:#f87171">宿主未提供 /api/v1/plugin/bridge.js，社区模式面板无法加载。</p>'
-      } else {
+      function boot() {
+        const root = document.getElementById('nr-root')
+        const bridge = window.mpPluginBridge || null
+
+        if (!bridge) {
+          // 宿主过旧、bridge.js 未注入：给出可诊断提示，而不是空白面板
+          root.innerHTML =
+            '<p style="padding:16px;color:#f87171">宿主未提供 /api/v1/plugin/bridge.js，社区模式面板无法加载。</p>'
+          return
+        }
+
         bridge.onThemeChange(function (theme) {
           document.documentElement.dataset.theme = theme
         })
-        bridge
+
+        // 既是握手探针，也顺带完成首次主题同步。
+        const handshake = bridge
           .getTheme()
           .then(function (theme) {
             document.documentElement.dataset.theme = theme
           })
           .catch(function () {})
-        // 与 official/verified 完全一致的挂载入口：mount(container, ctx)
-        mount(root, bridge)
+
+        const timeout = new Promise(function (resolve) {
+          setTimeout(resolve, HANDSHAKE_TIMEOUT_MS)
+        })
+
+        Promise.race([handshake, timeout]).then(function () {
+          // 与 official/verified 完全一致的挂载入口：mount(container, ctx)
+          mount(root, bridge)
+        })
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', boot, { once: true })
+      } else {
+        boot()
       }
     </script>
   </body>
